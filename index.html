@@ -3,13 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-    <title>ASTRO-BOTANIKA: Inventarisasi Tanaman Obat Indonesia</title>
-    <!-- Tailwind CSS -->
+    <title>ASTRO-BOTANIKA // Inventarisasi Flora Medis Nusantara</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Cinzel Decorative / Orbitron untuk nuansa astronomi & Plus Jakarta Sans untuk keterbacaan ilmiah -->
+    <!-- Three.js Core & Post-Processing (UnrealBloomPass untuk Realisme Pencahayaan 3D) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@600;700;800;900&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 
     <script>
         tailwind.config = {
@@ -17,22 +24,9 @@
                 extend: {
                     fontFamily: {
                         sans: ['"Plus Jakarta Sans"', 'sans-serif'],
-                        display: ['"Cinzel"', 'serif'],
-                        tech: ['"Space Grotesk"', 'sans-serif'],
-                    },
-                    colors: {
-                        space: {
-                            950: '#040611',
-                            900: '#090d24',
-                            800: '#12183d',
-                            nebula: '#261447',
-                        },
-                        star: {
-                            cyan: '#38bdf8',
-                            gold: '#fbbf24',
-                            emerald: '#34d399',
-                            violet: '#a78bfa'
-                        }
+                        hud: ['"Orbitron"', 'sans-serif'],
+                        display: ['"Space Grotesk"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
                     }
                 }
             }
@@ -40,1480 +34,1698 @@
     </script>
 
     <style>
-        /* Kustomisasi Gaya Ruang Angkasa & Animasi Rasi Bintang */
-        * {
-            box-sizing: border-box;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        body {
-            background: radial-gradient(ellipse at 20% 20%, #1c1242 0%, #090d24 45%, #03050e 100%);
-            color: #f1f5f9;
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            background-color: #020308;
+            color: #e2e8f0;
             overflow-x: hidden;
             min-height: 100vh;
         }
 
-        /* Lapisan Nebula Ambient */
-        .nebula-glow {
+        #webgl-stage {
             position: fixed;
             inset: 0;
-            pointer-events: none;
-            z-index: 0;
-            background: 
-                radial-gradient(circle at 80% 15%, rgba(56, 189, 248, 0.12) 0%, transparent 45%),
-                radial-gradient(circle at 15% 75%, rgba(167, 139, 250, 0.14) 0%, transparent 50%),
-                radial-gradient(circle at 50% 50%, rgba(52, 211, 153, 0.06) 0%, transparent 60%);
-        }
-
-        /* Canvas Bintang Latar */
-        #starfield-canvas {
-            position: fixed;
-            top: 0;
-            left: 0;
             width: 100%;
             height: 100%;
             z-index: 1;
-            pointer-events: none;
+            display: block;
         }
 
-        /* Animasi Pembuka (Opening Splash) */
-        #intro-overlay {
+        .scifi-vignette {
             position: fixed;
             inset: 0;
-            z-index: 50;
-            background: radial-gradient(circle at center, #131942 0%, #050714 100%);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1), transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
-        }
-
-        #intro-overlay.zoom-exit {
-            opacity: 0;
-            transform: scale(1.35);
+            z-index: 2;
             pointer-events: none;
+            background: radial-gradient(circle at 50% 50%, transparent 52%, rgba(2, 3, 8, 0.85) 100%);
         }
 
-        /* Animasi Garis Menggambar Rasi pada Intro */
-        .intro-constellation-line {
-            stroke-dasharray: 420;
-            stroke-dashoffset: 420;
-            animation: drawStarLine 2.4s ease-out forwards;
+        .scifi-glass {
+            background: rgba(8, 11, 22, 0.72);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
         }
 
-        @keyframes drawStarLine {
-            to {
-                stroke-dashoffset: 0;
-            }
-        }
-
-        .intro-star-pop {
-            opacity: 0;
-            transform-origin: center;
-            animation: popStar 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-        }
-
-        @keyframes popStar {
-            0% { opacity: 0; transform: scale(0); }
-            100% { opacity: 1; transform: scale(1); }
-        }
-
-        /* Efek Bintang Berdenyut & Garis Penghubung Rasi Utama */
-        .star-pulse {
-            animation: starPulse 3s infinite ease-in-out;
-        }
-
-        .star-pulse-delayed {
-            animation: starPulse 3s infinite ease-in-out 1.5s;
-        }
-
-        @keyframes starPulse {
-            0%, 100% { opacity: 0.75; filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.7)); }
-            50% { opacity: 1; filter: drop-shadow(0 0 12px rgba(56, 189, 248, 1)); }
-        }
-
-        .constellation-bridge {
-            stroke-dasharray: 6 6;
-            animation: bridgeFlow 18s linear infinite;
-        }
-
-        @keyframes bridgeFlow {
-            to { stroke-dashoffset: -120; }
-        }
-
-        /* Interaksi Hover & Tap pada Gugus Rasi */
-        .constellation-group {
-            cursor: pointer;
-            transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-
-        .constellation-group:hover {
-            transform: scale(1.03);
-        }
-
-        /* Animasi Saat Rasi Bintang Ditekan */
-        .constellation-activating .constellation-line {
-            stroke: #ffffff !important;
-            stroke-width: 3 !important;
-            filter: drop-shadow(0 0 12px #38bdf8) drop-shadow(0 0 24px #fbbf24);
-            transition: all 0.3s ease;
-        }
-
-        .orbit-ring {
-            opacity: 0;
-            transform-origin: center;
-            transition: opacity 0.3s ease;
-        }
-
-        .constellation-activating .orbit-ring {
-            opacity: 1;
-            animation: spinOrbit 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
-
-        @keyframes spinOrbit {
-            0% { transform: scale(0.4) rotate(0deg); opacity: 0.2; }
-            60% { opacity: 1; }
-            100% { transform: scale(1.35) rotate(180deg); opacity: 0; }
-        }
-
-        /* Zoom transisi peta langit saat memilih tumbuhan */
-        #sky-map-section {
-            transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
-        }
-
-        #sky-map-section.zoom-into-star {
-            transform: scale(1.22);
-            opacity: 0;
-            pointer-events: none;
-        }
-
-        /* Panel Detail Glassmorphism */
-        .cosmic-glass {
-            background: rgba(13, 19, 48, 0.72);
+        .constellation-hud-card {
+            background: rgba(7, 10, 20, 0.76);
             backdrop-filter: blur(16px);
             -webkit-backdrop-filter: blur(16px);
-            border: 1px solid rgba(148, 163, 184, 0.22);
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.32s ease, box-shadow 0.32s ease;
         }
 
-        .cosmic-card-hover {
-            transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+        .constellation-hud-card:hover, .constellation-hud-card:active {
+            transform: translateY(-4px);
+            border-color: rgba(125, 211, 252, 0.75);
+            box-shadow: 0 16px 40px rgba(14, 165, 233, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18);
         }
 
-        .cosmic-card-hover:hover, .cosmic-card-hover:active {
-            border-color: rgba(56, 189, 248, 0.65);
-            box-shadow: 0 0 28px rgba(56, 189, 248, 0.25);
-            transform: translateY(-2px);
-        }
-
-        /* Equalizer Bar Animasi untuk Lo-Fi Player */
-        .eq-bar {
-            width: 3px;
-            background: #38bdf8;
-            border-radius: 9999px;
-            height: 4px;
-            transition: height 0.2s ease;
-        }
-
-        .playing .eq-bar:nth-child(1) { animation: eqBounce 0.75s infinite ease-in-out; }
-        .playing .eq-bar:nth-child(2) { animation: eqBounce 0.55s infinite ease-in-out 0.15s; background: #fbbf24; }
-        .playing .eq-bar:nth-child(3) { animation: eqBounce 0.85s infinite ease-in-out 0.3s; background: #34d399; }
-        .playing .eq-bar:nth-child(4) { animation: eqBounce 0.65s infinite ease-in-out 0.1s; }
-
-        @keyframes eqBounce {
-            0%, 100% { height: 4px; }
-            50% { height: 15px; }
-        }
-
-        /* Custom Scrollbar Halus */
-        ::-webkit-scrollbar {
-            width: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: rgba(9, 13, 36, 0.6);
-        }
-        ::-webkit-scrollbar-thumb {
-            background: rgba(56, 189, 248, 0.35);
-            border-radius: 9999px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: rgba(56, 189, 248, 0.65);
-        }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: #020308; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
     </style>
 </head>
-<body class="relative selection:bg-sky-500/30 selection:text-sky-200 pb-24">
+<body class="font-sans antialiased selection:bg-sky-500/30 selection:text-white">
 
-    <!-- Efek Cahaya Nebula Latar Belakang -->
-    <div class="nebula-glow"></div>
+    <!-- =====================================================================
+         SLOT LAGU X-COOL (MASUKKAN NAMA FILE MP3 ANDA DI BARIS src="..." DI BAWAH)
+         Simpan file MP3 di folder yang sama dengan file HTML ini, lalu ubah src="xcool.mp3"
+         ===================================================================== -->
+    <audio id="xcoolAudio" preload="auto">
+        <source src="xcool.mp3" type="audio/mpeg">
+    </audio>
 
-    <!-- Canvas Bintang Berkelip, Bintang Jatuh & Ledakan Stardust -->
-    <canvas id="starfield-canvas"></canvas>
-
-    <!-- ===================================================================== -->
-    <!-- 1. LAYAR PEMBUKA (OPENING COSMIC CONSTELLATION ANIMATION)             -->
-    <!-- ===================================================================== -->
-    <div id="intro-overlay" class="px-6 text-center">
-        <!-- Ilustrasi Animasi Pembentukan Rasi Bintang Utama -->
-        <div class="relative w-56 h-56 sm:w-64 sm:h-64 mb-4 flex items-center justify-center">
-            <div class="absolute inset-0 rounded-full bg-sky-500/10 blur-2xl animate-pulse"></div>
-            <svg viewBox="0 0 240 240" class="w-full h-full overflow-visible">
-                <defs>
-                    <filter id="introGlow" x="-30%" y="-30%" width="160%" height="160%">
-                        <feGaussianBlur stdDeviation="3.5" result="blur" />
-                        <feMerge>
-                            <feMergeNode in="blur" />
-                            <feMergeNode in="SourceGraphic" />
-                        </feMerge>
-                    </filter>
-                </defs>
-                <!-- Lingkaran Astrolabe Kosmik -->
-                <circle cx="120" cy="120" r="96" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="1" stroke-dasharray="4 6" />
-                <circle cx="120" cy="120" r="72" fill="none" stroke="rgba(56,189,248,0.2)" stroke-width="1" />
-
-                <!-- Garis-garis Rasi Bintang Terhubung Bertahap -->
-                <path d="M 120 35 L 82 85 L 48 128 L 95 142 L 120 198 L 145 142 L 192 128 L 158 85 Z"
-                      fill="rgba(56, 189, 248, 0.05)"
-                      stroke="#38bdf8"
-                      stroke-width="1.8"
-                      filter="url(#introGlow)"
-                      class="intro-constellation-line" />
-                <path d="M 120 35 L 120 198 M 48 128 L 192 128"
-                      stroke="#fbbf24"
-                      stroke-width="1.2"
-                      stroke-opacity="0.7"
-                      filter="url(#introGlow)"
-                      class="intro-constellation-line"
-                      style="animation-delay: 0.6s;" />
-
-                <!-- Titik-Titik Bintang Muncul Berurutan -->
-                <circle cx="120" cy="35" r="5" fill="#fbbf24" filter="url(#introGlow)" class="intro-star-pop" style="animation-delay: 0.2s;" />
-                <circle cx="82" cy="85" r="3.5" fill="#ffffff" filter="url(#introGlow)" class="intro-star-pop" style="animation-delay: 0.5s;" />
-                <circle cx="158" cy="85" r="3.5" fill="#ffffff" filter="url(#introGlow)" class="intro-star-pop" style="animation-delay: 0.7s;" />
-                <circle cx="48" cy="128" r="4.5" fill="#38bdf8" filter="url(#introGlow)" class="intro-star-pop" style="animation-delay: 0.9s;" />
-                <circle cx="192" cy="128" r="4.5" fill="#34d399" filter="url(#introGlow)" class="intro-star-pop" style="animation-delay: 1.1s;" />
-                <circle cx="95" cy="142" r="3" fill="#e2e8f0" class="intro-star-pop" style="animation-delay: 1.3s;" />
-                <circle cx="145" cy="142" r="3" fill="#e2e8f0" class="intro-star-pop" style="animation-delay: 1.4s;" />
-                <circle cx="120" cy="198" r="5" fill="#a78bfa" filter="url(#introGlow)" class="intro-star-pop" style="animation-delay: 1.6s;" />
-                <circle cx="120" cy="128" r="4" fill="#ffffff" filter="url(#introGlow)" class="intro-star-pop" style="animation-delay: 1.8s;" />
-            </svg>
-        </div>
-
-        <!-- Teks Judul Pembuka dengan Fade-in -->
-        <div class="max-w-lg space-y-3 opacity-0 animate-[fadeIn_1s_ease-out_0.7s_forwards]" style="animation: popStar 1s ease-out 0.6s forwards;">
-            <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-tech tracking-widest uppercase bg-sky-500/15 text-sky-300 border border-sky-400/30">
-                <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-                Observatorium Botani Nusantara
-            </span>
-            <h1 class="font-display text-2xl sm:text-4xl font-extrabold tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-sky-200 via-white to-amber-200 leading-tight">
-                ASTRO-BOTANIKA
-            </h1>
-            <p class="text-sm sm:text-base text-slate-300 font-medium">
-                Inventarisasi Tanaman Obat Indonesia
-            </p>
-            <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto leading-relaxed">
-                Praktikum Identifikasi Taksonomi, Morfologi & Manfaat Empiris Tumbuhan melalui Peta Rasi Bintang Kosmik.
-            </p>
-        </div>
-
-        <!-- Tombol Mulai Eksplorasi Rasi + Aktivasi Lo-Fi Cafe Audio -->
-        <div class="mt-8 opacity-0" style="animation: popStar 0.9s ease-out 1.3s forwards;">
-            <button id="btn-start-exploration" class="group relative inline-flex items-center gap-3 px-7 py-3.5 rounded-full font-tech font-bold text-sm sm:text-base text-slate-950 bg-gradient-to-r from-sky-300 via-amber-200 to-emerald-300 shadow-[0_0_30px_rgba(56,189,248,0.45)] hover:shadow-[0_0_45px_rgba(251,191,36,0.7)] active:scale-95 transition-all duration-300 cursor-pointer">
-                <svg class="w-5 h-5 text-slate-900 transition-transform duration-500 group-hover:rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.364-6.364l-1.414 1.414M7.05 16.95l-1.414 1.414m0-11.314l1.414 1.414m9.9 9.9l1.414 1.414M12 8a4 4 0 100 8 4 4 0 000-8z" />
-                </svg>
-                <span>Mulai Eksplorasi Rasi</span>
-            </button>
-            <p class="mt-3 text-[11px] text-slate-400 flex items-center justify-center gap-1.5">
-                <svg class="w-3.5 h-3.5 text-amber-400" fill="currentColor" viewBox="0 0 20 20"><path d="M18 3a1 1 0 00-1.196-.98l-10 2A1 1 0 006 5v9.114A4.369 4.369 0 005 14c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2V7.82l8-1.6v5.894A4.37 4.37 0 0015 12c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2V3z"/></svg>
-                Otomatis mengaktifkan musik latar Lo-Fi Cafe Space Radio
-            </p>
-        </div>
-    </div>
+    <!-- WebGL Three.js PBR + Bloom Canvas -->
+    <canvas id="webgl-stage"></canvas>
+    <div class="scifi-vignette"></div>
 
     <!-- ===================================================================== -->
-    <!-- KONTEN UTAMA APLIKASI                                                 -->
+    <!-- TOP HUD BAR MINIMALIS (JUDUL SCI-FI & PIL AUDIO BINTANG KLING-KLING)  -->
     <!-- ===================================================================== -->
-    <div class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8">
-
-        <!-- HEADER ELEGAN TEMA ASTRONOMI-BOTANI -->
-        <header class="text-center mb-6 sm:mb-8">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] sm:text-xs font-tech tracking-wider text-sky-300 mb-2.5">
-                <span>✦ PRAKTIKUM BOTANI FARMASI & ETNOBOTANI</span>
-            </div>
-            <h1 class="font-display text-xl sm:text-3xl md:text-4xl font-bold tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-sky-200 via-white to-amber-200">
-                ASTRO-BOTANIKA: Inventarisasi Tanaman Obat Indonesia
-            </h1>
-            <p class="mt-1.5 text-xs sm:text-sm md:text-base text-slate-300/90 max-w-2xl mx-auto">
-                Praktikum Identifikasi Taksonomi, Morfologi &amp; Manfaat Empiris
-            </p>
-        </header>
-
-        <!-- ================================================================= -->
-        <!-- 2. PETA RASI BINTANG INTERAKTIF (PILIHAN TUMBUHAN)                -->
-        <!-- ================================================================= -->
-        <main id="sky-map-section" class="space-y-6">
-            <!-- Petunjuk Interaksi Singkat -->
-            <div class="flex items-center justify-center">
-                <div class="cosmic-glass px-4 py-2 rounded-full text-xs sm:text-sm text-sky-200 flex items-center gap-2 text-center">
-                    <span class="inline-block w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
-                    <span>Pilih atau ketuk salah satu <strong>Rasi Bintang Tumbuhan</strong> di bawah untuk memindai identifikasi botani</span>
+    <header id="top-hud-bar" class="fixed top-0 left-0 right-0 z-30 px-4 sm:px-8 pt-4 pointer-events-none">
+        <div class="max-w-7xl mx-auto flex items-start justify-between gap-3">
+            <!-- Identitas Minimalis -->
+            <div class="pointer-events-auto">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8]"></span>
+                    <h1 class="font-hud text-sm sm:text-lg font-extrabold tracking-[0.18em] text-white">
+                        ASTRO-BOTANIKA
+                    </h1>
                 </div>
-            </div>
-
-            <!-- Kontainer Peta Langit & Kartu Keterangan Samping (Responsif Mobile & Desktop) -->
-            <div class="cosmic-glass rounded-3xl p-4 sm:p-6 md:p-8 relative overflow-hidden">
-                <!-- Koordinat Dekoratif Sudut Peta Langit -->
-                <div class="flex justify-between items-center text-[10px] sm:text-xs font-tech text-slate-400/80 mb-3 border-b border-white/10 pb-2">
-                    <span>SEKTOR LANGIT: NUSANTARA-02</span>
-                    <span class="text-amber-300/90">2 KONSTELASI TERDETEKSI</span>
-                    <span class="hidden sm:inline">RA 14h 29m | DEC -06° 12′</span>
-                </div>
-
-                <!-- Grid Peta Rasi Bintang + Keterangan Samping yang Terhubung -->
-                <div class="relative grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-
-                    <!-- ===================================================== -->
-                    <!-- GUGUS 1: RASI MANIHOT (SINGKONG) + KETERANGAN SAMPING -->
-                    <!-- ===================================================== -->
-                    <div class="lg:col-span-6 flex flex-col sm:flex-row items-center gap-4 p-3 sm:p-4 rounded-2xl bg-sky-950/30 border border-sky-400/20 cosmic-card-hover cursor-pointer"
-                         onclick="selectConstellation('singkong', event)"
-                         role="button"
-                         tabindex="0"
-                         aria-label="Pilih Rasi Manihot (Singkong)">
-
-                        <!-- SVG Rasi Bintang 1: Siluet Daun Menjari Singkong -->
-                        <div class="relative w-44 h-44 sm:w-48 sm:h-48 flex-shrink-0 flex items-center justify-center">
-                            <svg id="svg-singkong" viewBox="0 0 200 200" class="w-full h-full overflow-visible constellation-group">
-                                <defs>
-                                    <filter id="glowCyan" x="-40%" y="-40%" width="180%" height="180%">
-                                        <feGaussianBlur stdDeviation="3.5" result="coloredBlur"/>
-                                        <feMerge>
-                                            <feMergeNode in="coloredBlur"/>
-                                            <feMergeNode in="SourceGraphic"/>
-                                        </feMerge>
-                                    </filter>
-                                </defs>
-
-                                <!-- Cincin Orbit Animasi Saat Diklik -->
-                                <circle cx="100" cy="115" r="65" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="10 6" class="orbit-ring" />
-                                <circle cx="100" cy="115" r="48" fill="none" stroke="#fbbf24" stroke-width="1.5" class="orbit-ring" style="animation-delay: 0.12s;" />
-
-                                <!-- Garis Penghubung Konstelasi Daun Menjari Singkong (5 Lobus + Tangkai) -->
-                                <g class="constellation-line" stroke="#38bdf8" stroke-width="1.8" stroke-opacity="0.85" filter="url(#glowCyan)">
-                                    <!-- Tangkai bawah ke pangkal daun -->
-                                    <line x1="100" y1="182" x2="100" y2="128" />
-                                    <!-- Lobus Tengah Atas -->
-                                    <line x1="100" y1="128" x2="100" y2="30" />
-                                    <!-- Lobus Kiri Atas -->
-                                    <line x1="100" y1="128" x2="52" y2="52" />
-                                    <!-- Lobus Kanan Atas -->
-                                    <line x1="100" y1="128" x2="148" y2="52" />
-                                    <!-- Lobus Kiri Bawah -->
-                                    <line x1="100" y1="128" x2="28" y2="105" />
-                                    <!-- Lobus Kanan Bawah -->
-                                    <line x1="100" y1="128" x2="172" y2="105" />
-                                    <!-- Garis penghubung luar antar ujung bintang daun -->
-                                    <line x1="28" y1="105" x2="52" y2="52" stroke-dasharray="3 3" stroke-opacity="0.45" />
-                                    <line x1="52" y1="52" x2="100" y2="30" stroke-dasharray="3 3" stroke-opacity="0.45" />
-                                    <line x1="100" y1="30" x2="148" y2="52" stroke-dasharray="3 3" stroke-opacity="0.45" />
-                                    <line x1="148" y1="52" x2="172" y2="105" stroke-dasharray="3 3" stroke-opacity="0.45" />
-                                </g>
-
-                                <!-- Titik-Titik Bintang Rasi Manihot -->
-                                <!-- Bintang Pusat Pangkal Daun (Alpha Manihot) -->
-                                <circle cx="100" cy="128" r="6" fill="#fbbf24" filter="url(#glowCyan)" class="star-pulse star-node" />
-                                <circle cx="100" cy="128" r="11" fill="none" stroke="#fbbf24" stroke-opacity="0.4" stroke-width="1" />
-
-                                <!-- Bintang Ujung Lobus Daun -->
-                                <circle cx="100" cy="30" r="5" fill="#ffffff" filter="url(#glowCyan)" class="star-pulse-delayed star-node" />
-                                <circle cx="52" cy="52" r="4.2" fill="#38bdf8" filter="url(#glowCyan)" class="star-pulse star-node" />
-                                <circle cx="148" cy="52" r="4.2" fill="#38bdf8" filter="url(#glowCyan)" class="star-pulse-delayed star-node" />
-                                <circle cx="28" cy="105" r="3.8" fill="#bae6fd" filter="url(#glowCyan)" class="star-node" />
-                                <circle cx="172" cy="105" r="3.8" fill="#bae6fd" filter="url(#glowCyan)" class="star-node" />
-                                <!-- Bintang Pangkal Tangkai -->
-                                <circle cx="100" cy="182" r="4" fill="#a78bfa" filter="url(#glowCyan)" class="star-node" />
-
-                                <!-- Label Kecil Konstelasi di SVG -->
-                                <text x="100" y="16" text-anchor="middle" fill="#7dd3fc" font-size="9.5" font-family="Space Grotesk, sans-serif" letter-spacing="1.5">RASI MANIHOT</text>
-                            </svg>
-                        </div>
-
-                        <!-- Keterangan di Samping Rasi Bintang 1 -->
-                        <div class="flex-1 text-center sm:text-left space-y-1.5">
-                            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/30 text-[11px] font-tech text-sky-300">
-                                <span>★ KONSTELASI I</span>
-                            </div>
-                            <h2 class="text-lg sm:text-xl font-bold text-white leading-snug">
-                                Singkong / Ketela Pohon
-                            </h2>
-                            <p class="text-xs sm:text-sm italic text-amber-300 font-medium">
-                                Manihot esculenta Crantz
-                            </p>
-                            <p class="text-xs text-slate-300">
-                                <span class="text-slate-400">Famili:</span> <span class="font-semibold text-sky-200">Euphorbiaceae</span>
-                            </p>
-                            <div class="pt-2">
-                                <span class="inline-flex items-center gap-1.5 text-xs font-medium text-sky-300 bg-sky-500/10 px-3 py-1.5 rounded-full border border-sky-400/25">
-                                    <span>Ketuk rasi untuk melihat identifikasi</span>
-                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- ===================================================== -->
-                    <!-- GARIS JALUR BINTANG PENGHUBUNG ANTAR 2 RASI BINTANG   -->
-                    <!-- ===================================================== -->
-                    <div class="lg:hidden flex flex-col items-center justify-center -my-2">
-                        <svg width="40" height="44" viewBox="0 0 40 44" class="overflow-visible">
-                            <line x1="20" y1="0" x2="20" y2="44" stroke="#fbbf24" stroke-width="1.8" class="constellation-bridge" />
-                            <circle cx="20" cy="22" r="3.5" fill="#fbbf24" class="star-pulse" />
-                        </svg>
-                        <span class="text-[10px] font-tech tracking-widest text-amber-300/80 uppercase">Jalur Kosmik Terhubung</span>
-                    </div>
-
-                    <!-- Garis Penghubung Horizontal pada Layar Desktop -->
-                    <div class="hidden lg:block absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-20">
-                        <div class="flex flex-col items-center">
-                            <svg width="70" height="30" viewBox="0 0 70 30">
-                                <line x1="0" y1="15" x2="70" y2="15" stroke="#fbbf24" stroke-width="2" class="constellation-bridge" />
-                                <circle cx="35" cy="15" r="4" fill="#fbbf24" class="star-pulse" />
-                            </svg>
-                        </div>
-                    </div>
-
-                    <!-- ===================================================== -->
-                    <!-- GUGUS 2: RASI PERSEA (ALPUKAT) + KETERANGAN SAMPING   -->
-                    <!-- ===================================================== -->
-                    <div class="lg:col-span-6 flex flex-col sm:flex-row items-center gap-4 p-3 sm:p-4 rounded-2xl bg-emerald-950/25 border border-emerald-400/20 cosmic-card-hover cursor-pointer"
-                         onclick="selectConstellation('alpukat', event)"
-                         role="button"
-                         tabindex="0"
-                         aria-label="Pilih Rasi Persea (Alpukat)">
-
-                        <!-- SVG Rasi Bintang 2: Siluet Buah & Daun Alpukat -->
-                        <div class="relative w-44 h-44 sm:w-48 sm:h-48 flex-shrink-0 flex items-center justify-center">
-                            <svg id="svg-alpukat" viewBox="0 0 200 200" class="w-full h-full overflow-visible constellation-group">
-                                <defs>
-                                    <filter id="glowEmerald" x="-40%" y="-40%" width="180%" height="180%">
-                                        <feGaussianBlur stdDeviation="3.5" result="coloredBlur"/>
-                                        <feMerge>
-                                            <feMergeNode in="coloredBlur"/>
-                                            <feMergeNode in="SourceGraphic"/>
-                                        </feMerge>
-                                    </filter>
-                                </defs>
-
-                                <!-- Cincin Orbit Animasi Saat Diklik -->
-                                <circle cx="95" cy="112" r="65" fill="none" stroke="#34d399" stroke-width="2" stroke-dasharray="10 6" class="orbit-ring" />
-                                <circle cx="95" cy="112" r="48" fill="none" stroke="#fbbf24" stroke-width="1.5" class="orbit-ring" style="animation-delay: 0.12s;" />
-
-                                <!-- Garis Penghubung Konstelasi Buah Pir & Daun Alpukat -->
-                                <g class="constellation-line" stroke="#34d399" stroke-width="1.8" stroke-opacity="0.85" filter="url(#glowEmerald)">
-                                    <!-- Siluet Buah Alpukat (Bentuk Pir) -->
-                                    <polygon points="92,48 68,85 56,132 74,168 110,168 128,132 116,85" fill="rgba(52, 211, 153, 0.06)" />
-                                    <!-- Garis Biji Tengah ke Kontur Buah -->
-                                    <line x1="92" y1="128" x2="92" y2="48" stroke-opacity="0.5" />
-                                    <line x1="92" y1="128" x2="56" y2="132" stroke-opacity="0.5" />
-                                    <line x1="92" y1="128" x2="128" y2="132" stroke-opacity="0.5" />
-                                    <line x1="92" y1="128" x2="92" y2="168" stroke-opacity="0.5" />
-                                    <!-- Tangkai & Siluet Daun Jorong di Samping Atas -->
-                                    <line x1="92" y1="48" x2="105" y2="28" />
-                                    <polygon points="105,28 134,24 162,38 138,54" fill="rgba(251, 191, 36, 0.08)" stroke="#fbbf24" stroke-width="1.4" />
-                                </g>
-
-                                <!-- Titik-Titik Bintang Rasi Persea -->
-                                <!-- Bintang Utama Biji Alpukat (Alpha Persea) -->
-                                <circle cx="92" cy="128" r="6.5" fill="#fbbf24" filter="url(#glowEmerald)" class="star-pulse-delayed star-node" />
-                                <circle cx="92" cy="128" r="12" fill="none" stroke="#fbbf24" stroke-opacity="0.45" stroke-width="1" />
-
-                                <!-- Bintang Kontur Buah Alpukat -->
-                                <circle cx="92" cy="48" r="4.5" fill="#ffffff" filter="url(#glowEmerald)" class="star-pulse star-node" />
-                                <circle cx="68" cy="85" r="3.8" fill="#34d399" filter="url(#glowEmerald)" class="star-node" />
-                                <circle cx="116" cy="85" r="3.8" fill="#34d399" filter="url(#glowEmerald)" class="star-node" />
-                                <circle cx="56" cy="132" r="4.2" fill="#6ee7b7" filter="url(#glowEmerald)" class="star-pulse star-node" />
-                                <circle cx="128" cy="132" r="4.2" fill="#6ee7b7" filter="url(#glowEmerald)" class="star-pulse-delayed star-node" />
-                                <circle cx="74" cy="168" r="3.8" fill="#34d399" class="star-node" />
-                                <circle cx="110" cy="168" r="3.8" fill="#34d399" class="star-node" />
-
-                                <!-- Bintang Daun Alpukat -->
-                                <circle cx="105" cy="28" r="3.5" fill="#fde68a" class="star-node" />
-                                <circle cx="134" cy="24" r="3.5" fill="#fbbf24" class="star-node" />
-                                <circle cx="162" cy="38" r="4.5" fill="#ffffff" filter="url(#glowEmerald)" class="star-pulse star-node" />
-                                <circle cx="138" cy="54" r="3.5" fill="#fbbf24" class="star-node" />
-
-                                <!-- Label Kecil Konstelasi di SVG -->
-                                <text x="92" y="188" text-anchor="middle" fill="#6ee7b7" font-size="9.5" font-family="Space Grotesk, sans-serif" letter-spacing="1.5">RASI PERSEA</text>
-                            </svg>
-                        </div>
-
-                        <!-- Keterangan di Samping Rasi Bintang 2 -->
-                        <div class="flex-1 text-center sm:text-left space-y-1.5">
-                            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-[11px] font-tech text-emerald-300">
-                                <span>★ KONSTELASI II</span>
-                            </div>
-                            <h2 class="text-lg sm:text-xl font-bold text-white leading-snug">
-                                Alpukat
-                            </h2>
-                            <p class="text-xs sm:text-sm italic text-amber-300 font-medium">
-                                Persea americana Mill.
-                            </p>
-                            <p class="text-xs text-slate-300">
-                                <span class="text-slate-400">Famili:</span> <span class="font-semibold text-emerald-200">Lauraceae</span>
-                            </p>
-                            <div class="pt-2">
-                                <span class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300 bg-emerald-500/10 px-3 py-1.5 rounded-full border border-emerald-400/25">
-                                    <span>Ketuk rasi untuk melihat identifikasi</span>
-                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-
-            <!-- Ringkasan Singkat Tabel Komparasi Praktikum di Bawah Peta -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div class="cosmic-glass rounded-2xl p-4 flex items-start gap-3">
-                    <div class="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center flex-shrink-0 text-sky-300 font-bold">01</div>
-                    <div>
-                        <h3 class="text-sm font-bold text-sky-200">Simplisia Manihot esculenta</h3>
-                        <p class="text-xs text-slate-300 mt-1 leading-relaxed">
-                            Bagian utama yang digunakan dalam inventarisasi adalah <span class="italic text-white">Manihot folium</span> (daun singkong) dan umbi akar berpati.
-                        </p>
-                    </div>
-                </div>
-                <div class="cosmic-glass rounded-2xl p-4 flex items-start gap-3">
-                    <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center flex-shrink-0 text-emerald-300 font-bold">02</div>
-                    <div>
-                        <h3 class="text-sm font-bold text-emerald-200">Simplisia Persea americana</h3>
-                        <p class="text-xs text-slate-300 mt-1 leading-relaxed">
-                            Bagian utama yang dimanfaatkan meliputi <span class="italic text-white">Perseae folium</span> (daun alpukat), daging buah buni, serta biji alpukat.
-                        </p>
-                    </div>
-                </div>
-            </div>
-        </main>
-
-        <!-- ================================================================= -->
-        <!-- 3. PANEL DETAIL IDENTIFIKASI & INVENTARISASI BOTANI               -->
-        <!-- ================================================================= -->
-        <section id="detail-panel" class="hidden opacity-0 transition-all duration-500 transform translate-y-4">
-            <!-- Tombol Kembali ke Peta Rasi Bintang -->
-            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                <button id="btn-back-to-map" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full cosmic-glass text-xs sm:text-sm font-semibold text-sky-200 hover:text-white hover:border-sky-400/60 active:scale-95 transition-all cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-                    </svg>
-                    <span>Kembali ke Peta Rasi Bintang</span>
-                </button>
-
-                <!-- Switch Cepat Antar 2 Tumbuhan -->
-                <div class="inline-flex rounded-full cosmic-glass p-1 text-xs">
-                    <button id="quick-switch-singkong" onclick="switchPlantDirectly('singkong')" class="px-3.5 py-1.5 rounded-full font-semibold transition-all cursor-pointer">
-                        Rasi Manihot
-                    </button>
-                    <button id="quick-switch-alpukat" onclick="switchPlantDirectly('alpukat')" class="px-3.5 py-1.5 rounded-full font-semibold transition-all cursor-pointer">
-                        Rasi Persea
-                    </button>
-                </div>
-            </div>
-
-            <!-- Kartu Utama Hasil Identifikasi -->
-            <article id="detail-content-card" class="cosmic-glass rounded-3xl p-5 sm:p-7 md:p-8 space-y-6">
-                <!-- Konten akan dirender secara dinamis oleh JavaScript -->
-            </article>
-        </section>
-
-    </div>
-
-    <!-- ===================================================================== -->
-    <!-- 4. FLOATING LO-FI CAFE SPACE RADIO PLAYER (WEB AUDIO API)             -->
-    <!-- ===================================================================== -->
-    <div id="lofi-player" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-80 z-40 cosmic-glass rounded-2xl px-4 py-3 border border-sky-400/30 shadow-[0_10px_35px_rgba(0,0,0,0.7)]">
-        <div class="flex items-center justify-between gap-3">
-            <!-- Tombol Play/Pause -->
-            <button id="btn-audio-toggle" class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 text-slate-950 flex items-center justify-center flex-shrink-0 shadow-lg hover:brightness-110 active:scale-95 transition-all cursor-pointer" aria-label="Putar atau Jeda Musik Lo-Fi Cafe">
-                <!-- Icon Play -->
-                <svg id="icon-play" class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
-                </svg>
-                <!-- Icon Pause -->
-                <svg id="icon-pause" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75A.75.75 0 007.25 3h-1.5zM12.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-1.5z" />
-                </svg>
-            </button>
-
-            <!-- Info Radio & Equalizer -->
-            <div class="flex-1 min-w-0">
-                <div class="flex items-center gap-2">
-                    <div id="eq-visualizer" class="flex items-end gap-0.5 h-4">
-                        <span class="eq-bar"></span>
-                        <span class="eq-bar"></span>
-                        <span class="eq-bar"></span>
-                        <span class="eq-bar"></span>
-                    </div>
-                    <p class="text-xs font-bold text-white truncate">Lo-Fi Cafe Space Radio</p>
-                </div>
-                <p id="audio-status-text" class="text-[11px] text-sky-300/90 truncate mt-0.5">
-                    Siap diputar • Chill Rhodes &amp; Vinyl
+                <p class="font-mono text-[10px] sm:text-[11px] tracking-[0.14em] text-slate-400 mt-0.5 pl-4">
+                    INVENTARISASI FLORA MEDIS NUSANTARA
                 </p>
             </div>
 
-            <!-- Kontrol Volume -->
-            <div class="flex items-center gap-1.5 flex-shrink-0">
-                <svg class="w-4 h-4 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
-                </svg>
-                <input id="volume-slider" type="range" min="0" max="100" value="65" aria-label="Pengatur Volume Lo-Fi"
-                       class="w-16 sm:w-16 h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-sky-400">
+            <!-- Pil Kontrol Audio Bintang Kling-Kling (Dapat Di-Hide ke Sudut) -->
+            <div class="pointer-events-auto flex flex-col items-end">
+                <div id="audio-pill-expanded" class="scifi-glass rounded-full px-3.5 py-1.5 flex items-center gap-2.5 transition-all duration-300">
+                    <button id="btn-toggle-chime" class="flex items-center gap-2 font-mono text-[11px] text-sky-200 hover:text-white cursor-pointer" title="Aktifkan / Matikan Audio Latar">
+                        <span id="chime-indicator" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="chime-label">♪ Bintang Kling-Kling</span>
+                    </button>
+                    <span class="text-slate-600">|</span>
+                    <button id="btn-hide-pill" class="font-mono text-[10px] text-slate-400 hover:text-white uppercase tracking-wider cursor-pointer" title="Sembunyikan">
+                        Sembunyikan / Hide
+                    </button>
+                </div>
+
+                <!-- Ikon Mini Sudut Saat Di-Hide -->
+                <button id="btn-show-pill" class="hidden scifi-glass w-9 h-9 rounded-full items-center justify-center text-sky-300 hover:text-white hover:border-sky-400/60 cursor-pointer transition-all" title="Tampilkan Audio">
+                    <span class="text-sm">♪</span>
+                </button>
             </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- OVERLAY SINEMATIK 3D 73 DETIK (HANYA TOMBOL LEWATI MINIMALIS)         -->
+    <!-- ===================================================================== -->
+    <div id="cinematic-overlay" class="fixed inset-0 z-40 hidden pointer-events-none flex flex-col justify-between p-4 sm:p-8">
+        <div class="flex items-center justify-between font-mono text-[10px] sm:text-xs text-slate-300/80">
+            <span id="cine-telemetry-phase" class="px-3 py-1 rounded-full bg-black/50 backdrop-blur-md border border-white/10">
+                ORBITAL SEQUENCE // 01
+            </span>
+            <span id="cine-telemetry-timer" class="px-3 py-1 rounded-full bg-black/50 backdrop-blur-md border border-white/10">
+                00:39
+            </span>
+        </div>
+
+        <div class="flex justify-end">
+            <button id="btn-skip-cinematic" class="pointer-events-auto px-4 py-2 rounded-full bg-black/60 hover:bg-slate-900/90 backdrop-blur-md border border-white/20 hover:border-sky-400/70 font-mono text-xs text-slate-200 hover:text-white transition-all cursor-pointer">
+                Lewati &rarr;
+            </button>
         </div>
     </div>
 
     <!-- ===================================================================== -->
-    <!-- SCRIPT LOGIKA APLIKASI, ANIMASI CANVAS, DATA BOTANI & LO-FI SYNTH     -->
+    <!-- LAYAR UTAMA: KARTU KONSTELASI 3D INTERAKTIF                           -->
+    <!-- ===================================================================== -->
+    <main id="lobby-interface" class="relative z-20 min-h-screen flex flex-col justify-end pb-8 sm:pb-12 px-4 sm:px-8 pointer-events-none">
+        <div class="max-w-5xl w-full mx-auto space-y-4">
+            <div class="text-center">
+                <span class="inline-block px-3 py-1 rounded-full bg-black/45 backdrop-blur-md border border-white/10 font-mono text-[10px] tracking-[0.2em] text-slate-400 uppercase">
+                    Sentuh Konstelasi untuk Memulai Observasi
+                </span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 pointer-events-auto">
+                <!-- Kartu HUD 01: Rasi Manihot (Singkong) -->
+                <button onclick="triggerSevenStarsSequence('singkong')" class="constellation-hud-card rounded-2xl p-5 text-left group cursor-pointer w-full">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] tracking-[0.16em] text-emerald-400 font-semibold">
+                            01 // MANIHOT ESCULENTA &mdash; Singkong
+                        </span>
+                        <span class="w-7 h-7 rounded-full bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-emerald-300 text-xs group-hover:scale-110 transition-transform">
+                            ✦
+                        </span>
+                    </div>
+                    <h2 class="font-display text-xl sm:text-2xl font-bold text-white mt-2">
+                        Rasi Manihot
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">
+                        Famili Euphorbiaceae &bull; Simplisia <span class="italic text-emerald-300">Manihot folium</span>. Antianemia, antipiretik, dan astrigensia saluran cerna.
+                    </p>
+                </button>
+
+                <!-- Kartu HUD 02: Rasi Persea (Alpukat) -->
+                <button onclick="triggerSevenStarsSequence('alpukat')" class="constellation-hud-card rounded-2xl p-5 text-left group cursor-pointer w-full">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] tracking-[0.16em] text-amber-400 font-semibold">
+                            02 // PERSEA AMERICANA &mdash; Alpukat
+                        </span>
+                        <span class="w-7 h-7 rounded-full bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-300 text-xs group-hover:scale-110 transition-transform">
+                            ✦
+                        </span>
+                    </div>
+                    <h2 class="font-display text-xl sm:text-2xl font-bold text-white mt-2">
+                        Rasi Persea
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">
+                        Famili Lauraceae &bull; Simplisia <span class="italic text-amber-300">Perseae folium</span>. Antihipertensi, diuretik antilitiasis, dan hipolipidemik.
+                    </p>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- DOSSIER INVENTARISASI BOTANI & ATLAS ANATOMI ORGAN (MODAL FUTURISTIK) -->
+    <!-- ===================================================================== -->
+    <section id="botanical-dossier" class="relative z-20 hidden pt-20 pb-16 px-4 sm:px-8 max-w-6xl mx-auto">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <button id="btn-back-orbit" class="scifi-glass hover:border-sky-400/60 px-4 py-2 rounded-full font-mono text-xs text-slate-200 hover:text-white transition-all cursor-pointer">
+                &larr; Kembali ke Orbit Rasi
+            </button>
+
+            <div class="flex items-center gap-2">
+                <button id="btn-dossier-singkong" onclick="triggerSevenStarsSequence('singkong')" class="px-4 py-2 rounded-full font-mono text-xs border transition-all cursor-pointer">
+                    01 // Singkong
+                </button>
+                <button id="btn-dossier-alpukat" onclick="triggerSevenStarsSequence('alpukat')" class="px-4 py-2 rounded-full font-mono text-xs border transition-all cursor-pointer">
+                    02 // Alpukat
+                </button>
+            </div>
+        </div>
+
+        <div id="dossier-content-mount" class="space-y-6"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ENGINE AUDIO GANDA + THREE.JS PBR REALISTIC 3D + ATLAS BOTANI         -->
     <!-- ===================================================================== -->
     <script>
         /* ===================================================================
-           1. BASIS DATA INVENTARISASI TANAMAN OBAT (SINGKONG & ALPUKAT)
+           1. AUDIO ENGINE:
+              - Bintang Kling-Kling Relaxing (Web Audio API Celesta + Low-Pass 1200Hz)
+              - X-COOL! Slot (#xcoolAudio mulai detik 39 selama 73 detik + FFT)
            =================================================================== */
-        const botanicalDatabase = {
-            singkong: {
-                id: 'singkong',
-                constellationName: 'RASI MANIHOT',
-                themeColor: 'sky',
-                badgeText: 'Konstelasi I • Sektor Euphorbiaceae',
-                localName: 'Singkong / Ketela Pohon',
-                regionalNames: 'Ubi Kayu, Kaspe, Sampeu (Sunda), Telo Pohung (Jawa)',
-                scientificName: 'Manihot esculenta Crantz',
-                simplisiaName: 'Manihot folium (Daun Singkong) & Manihot tuber (Umbi)',
-                taxonomy: [
-                    { rank: 'Kingdom', value: 'Plantae' },
-                    { rank: 'Divisi', value: 'Magnoliophyta' },
-                    { rank: 'Kelas', value: 'Magnoliopsida' },
-                    { rank: 'Ordo', value: 'Malpighiales' },
-                    { rank: 'Famili', value: 'Euphorbiaceae' },
-                    { rank: 'Genus', value: 'Manihot' },
-                    { rank: 'Spesies', value: 'Manihot esculenta Crantz' }
-                ],
-                morphology: [
-                    {
-                        organ: 'Akar & Umbi',
-                        desc: 'Sistem perakaran tunggang yang berkembang membesar menjadi umbi penyimpan cadangan pati (karbohidrat). Berbentuk silindris memanjang, berkulit luar cokelat kasar berlentisel, dengan lapisan kulit dalam kemerahan/putih dan daging umbi berwarna putih atau kuning.'
-                    },
-                    {
-                        organ: 'Batang',
-                        desc: 'Batang berkayu, tumbuh tegak (tinggi 1,5–4 meter), berbentuk bulat dengan permukaan beruas-ruas akibat bekas pangkal tangkai daun yang menonjol, serta mengandung getah (lateks) putih.'
-                    },
-                    {
-                        organ: 'Daun (Simplisia Utama)',
-                        desc: 'Daun tunggal bertangkai panjang (berwarna hijau hingga kemerahan) dengan helaian daun berbagi menjari dalam (5–9 lekukan/lobus), ujung meruncing, tepi rata, dan pertulangan daun menjari (palminervus).'
-                    },
-                    {
-                        organ: 'Bunga & Buah',
-                        desc: 'Bunga majemuk tandan berumah satu (monoecious) dengan bunga betina di bagian pangkal dan bunga jantan di ujung. Buah berupa buah kotak (kapsul) bersayap enam yang memecah saat matang.'
-                    }
-                ],
-                phytochemicals: [
-                    { name: 'Flavonoid (Rutin & Kuersetin)', role: 'Antioksidan kuat penangkal radikal bebas & antiinflamasi' },
-                    { name: 'Tanin & Saponin', role: 'Astrigensia alami untuk antidiare & antimikroba' },
-                    { name: 'Zat Besi (Fe), Vitamin C & Beta-Karoten', role: 'Mendukung sintesis hemoglobin & imunitas tubuh' },
-                    { name: 'Glikosida Sianogenik (Linamarin & Lotaustralin)', role: 'Senyawa prekursor HCN yang bersifat toksik bila mentah' }
-                ],
-                benefits: [
-                    {
-                        title: 'Mengatasi Anemia & Penambah Darah',
-                        detail: 'Daun singkong muda kaya akan zat besi, asam folat, dan vitamin C yang membantu meningkatkan kadar hemoglobin dan produksi sel darah merah secara empiris.'
-                    },
-                    {
-                        title: 'Meredakan Demam & Sakit Kepala',
-                        detail: 'Daun segar yang ditumbuk halus digunakan sebagai kompres topikal pada dahi, atau air rebusan daun diminum hangat untuk membantu menurunkan panas tubuh.'
-                    },
-                    {
-                        title: 'Meredakan Nyeri Sendi & Rematik',
-                        detail: 'Pemanfaatan luar dengan menumbuk daun singkong bersama kapur sirih atau jahe lalu dibalurkan pada area persendian yang nyeri.'
-                    },
-                    {
-                        title: 'Mengatasi Diare & Sumber Energi Bebas Gluten',
-                        detail: 'Kandungan tanin pada rebusan daun singkong membantu mengurangi frekuensi diare, sedangkan umbinya menjadi sumber karbohidrat kompleks bebas gluten.'
-                    }
-                ],
-                preparation: 'Rebus 7–10 lembar daun singkong segar dalam 3 gelas air mendidih selama minimal 15–20 menit hingga lunak dan air menyusut menjadi 1,5 gelas. Tiriskan air rebusan pertama jika daun memiliki kadar sianida tinggi, lalu konsumsi daun matang atau air rebusan bersih sesuai takaran empiris.',
-                safetyNote: 'PERINGATAN FARMAKOGNOSI: Daun dan umbi singkong mentah mengandung glikosida sianogenik (linamarin) yang dapat terhidrolisis oleh enzim linamarase menjadi asam sianida (HCN) beracun. Wajib dicuci bersih, dikupas, dan direbus hingga matang sempurna dengan panci terbuka agar uap HCN menguap sebelum dikonsumsi.'
-            },
-
-            alpukat: {
-                id: 'alpukat',
-                constellationName: 'RASI PERSEA',
-                themeColor: 'emerald',
-                badgeText: 'Konstelasi II • Sektor Lauraceae',
-                localName: 'Alpukat',
-                regionalNames: 'Apuket (Sunda), Avokad, Jambu Wolanda',
-                scientificName: 'Persea americana Mill.',
-                simplisiaName: 'Perseae folium (Daun Alpukat), Fructus (Buah) & Semen (Biji)',
-                taxonomy: [
-                    { rank: 'Kingdom', value: 'Plantae' },
-                    { rank: 'Divisi', value: 'Magnoliophyta' },
-                    { rank: 'Kelas', value: 'Magnoliopsida' },
-                    { rank: 'Ordo', value: 'Laurales' },
-                    { rank: 'Famili', value: 'Lauraceae' },
-                    { rank: 'Genus', value: 'Persea' },
-                    { rank: 'Spesies', value: 'Persea americana Mill.' }
-                ],
-                morphology: [
-                    {
-                        organ: 'Habitus & Batang',
-                        desc: 'Pohon berkayu tahunan dengan tinggi mencapai 10–20 meter, percabangan banyak dan tajuk rimbun. Kulit batang berwarna cokelat keabuan dan beralur dangkal.'
-                    },
-                    {
-                        organ: 'Daun (Simplisia Utama)',
-                        desc: 'Daun tunggal bertangkai (1,5–5 cm), letak tersebar berdesakan di ujung ranting. Helaian daun berbentuk jorong (elips) hingga bulat telur memanjang, ujung meruncing, pangkal runcing, tepi rata, pertulangan menyirip (pinninervis). Daun muda sering berwarna kemerahan/kecokelatan sebelum menjadi hijau tua mengilap.'
-                    },
-                    {
-                        organ: 'Bunga',
-                        desc: 'Bunga majemuk berbentuk malai (panicula) yang tumbuh di ketiak daun atau ujung ranting, berukuran kecil, berkelamin dua (hermafrodit), berwarna kuning kehijauan dan berbulu halus.'
-                    },
-                    {
-                        organ: 'Buah & Biji',
-                        desc: 'Buah buni (berry) berbentuk pir (pyriform), bulat telur, atau lonjong; kulit buah hijau tua hingga ungu kecokelatan; daging buah tebal lembut berwarna hijau kekuningan dengan satu biji tunggal besar berbentuk bulat di bagian tengah.'
-                    }
-                ],
-                phytochemicals: [
-                    { name: 'Flavonoid & Kuersetin', role: 'Vasodilator alami, diuretik & pelindung pembuluh darah' },
-                    { name: 'Saponin, Alkaloid, Tanin & Polifenol', role: 'Antihipertensi, antibakteri & antiinflamasi' },
-                    { name: 'Asam Lemak Tak Jenuh Tunggal (Asam Oleat)', role: 'Menurunkan kolesterol LDL & menjaga kesehatan kardiovaskular' },
-                    { name: 'Kalium (Potassium) & Vitamin E', role: 'Menyeimbangkan tekanan osmotik darah & antioksidan seluler' }
-                ],
-                benefits: [
-                    {
-                        title: 'Antihipertensi (Menurunkan Tekanan Darah Tinggi)',
-                        detail: 'Air rebusan daun alpukat bekerja melalui mekanisme vasodilatasi (pelebaran pembuluh darah) dan efek diuretik ringan berkat sinergi flavonoid, kuersetin, dan kalium.'
-                    },
-                    {
-                        title: 'Diuretik Alami & Peluruh Batu Ginjal',
-                        detail: 'Ekstrak air daun alpukat meningkatkan volume ekskresi urin sehingga membantu meluruhkan endapan kristal kalsium pada saluran kemih dan meredakan infeksi saluran kemih.'
-                    },
-                    {
-                        title: 'Meredakan Nyeri Saraf, Sakit Pinggang & Nyeri Gigi',
-                        detail: 'Secara tradisional rebusan daun dimanfaatkan untuk meredakan nyeri punggung/pinggang, sedangkan serbuk biji alpukat yang disangrai digunakan untuk meredakan nyeri gigi.'
-                    },
-                    {
-                        title: 'Kontrol Profil Lipid (Kolesterol) & Antiradang Topikal',
-                        detail: 'Konsumsi daging buah alpukat membantu menurunkan kolesterol jahat (LDL) dan meningkatkan HDL, sementara ekstrak bijinya memiliki aktivitas antiradang dan antibakteri topikal.'
-                    }
-                ],
-                preparation: 'Cuci bersih 5–7 lembar daun alpukat segar (pilih daun yang tidak terlalu muda/merah dan tidak terlalu tua), rebus dengan 2–3 gelas air bersih hingga mendidih dan tersisa 1 gelas. Saring air rebusan yang berwarna kecokelatan kemerahan, lalu minum selagi hangat 1–2 kali sehari.',
-                safetyNote: 'CATATAN FARMAKOGNOSI: Gunakan daun alpukat segar atau simplisia kering yang higienis dalam dosis wajar. Bagi penderita hipotensi (tekanan darah rendah) atau pasien yang sedang mengonsumsi obat antihipertensi/diuretik resep dokter, konsultasikan terlebih dahulu agar tidak terjadi penurunan tekanan darah berlebih.'
-            }
-        };
-
-        /* ===================================================================
-           2. ANIMASI LATAR RUANG ANGKASA, BINTANG JATUH & LEDAKAN STARDUST
-           =================================================================== */
-        const canvas = document.getElementById('starfield-canvas');
-        const ctx = canvas.getContext('2d');
-        let stars = [];
-        let shootingStars = [];
-        let stardustParticles = [];
-
-        function resizeCanvas() {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
-            initStars();
-        }
-
-        function initStars() {
-            const count = Math.min(220, Math.floor((canvas.width * canvas.height) / 5500));
-            stars = [];
-            const colors = ['#ffffff', '#bae6fd', '#fde68a', '#ddd6fe', '#a7f3d0'];
-            for (let i = 0; i < count; i++) {
-                stars.push({
-                    x: Math.random() * canvas.width,
-                    y: Math.random() * canvas.height,
-                    radius: Math.random() * 1.6 + 0.4,
-                    alpha: Math.random(),
-                    delta: (Math.random() * 0.018 + 0.004) * (Math.random() < 0.5 ? 1 : -1),
-                    color: colors[Math.floor(Math.random() * colors.length)]
-                });
-            }
-        }
-
-        function spawnShootingStar() {
-            if (shootingStars.length < 2 && Math.random() < 0.012) {
-                shootingStars.push({
-                    x: Math.random() * canvas.width * 0.85,
-                    y: Math.random() * canvas.height * 0.4,
-                    len: Math.random() * 90 + 60,
-                    speed: Math.random() * 9 + 7,
-                    angle: Math.PI / 4 + (Math.random() * 0.15 - 0.075),
-                    alpha: 1
-                });
-            }
-        }
-
-        // Efek ledakan partikel cahaya (stardust burst) saat rasi bintang diklik
-        function createStardustBurst(x, y, primaryColor) {
-            const palette = primaryColor === 'sky'
-                ? ['#38bdf8', '#7dd3fc', '#fbbf24', '#ffffff']
-                : ['#34d399', '#6ee7b7', '#fbbf24', '#ffffff'];
-
-            for (let i = 0; i < 42; i++) {
-                const angle = (Math.PI * 2 * i) / 42 + (Math.random() * 0.3);
-                const speed = Math.random() * 5.5 + 1.5;
-                stardustParticles.push({
-                    x: x,
-                    y: y,
-                    vx: Math.cos(angle) * speed,
-                    vy: Math.sin(angle) * speed,
-                    size: Math.random() * 3.2 + 1.2,
-                    alpha: 1,
-                    decay: Math.random() * 0.022 + 0.015,
-                    color: palette[Math.floor(Math.random() * palette.length)]
-                });
-            }
-        }
-
-        function animateStarfield() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            // Gambar ribuan bintang berkelip
-            for (let i = 0; i < stars.length; i++) {
-                const s = stars[i];
-                s.alpha += s.delta;
-                if (s.alpha <= 0.15 || s.alpha >= 1) {
-                    s.delta = -s.delta;
-                }
-                ctx.save();
-                ctx.globalAlpha = Math.max(0.1, Math.min(1, s.alpha));
-                ctx.fillStyle = s.color;
-                ctx.beginPath();
-                ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
-            }
-
-            // Bintang jatuh (shooting star)
-            spawnShootingStar();
-            for (let i = shootingStars.length - 1; i >= 0; i--) {
-                const ss = shootingStars[i];
-                const tailX = ss.x - Math.cos(ss.angle) * ss.len;
-                const tailY = ss.y - Math.sin(ss.angle) * ss.len;
-
-                const grad = ctx.createLinearGradient(ss.x, ss.y, tailX, tailY);
-                grad.addColorStop(0, `rgba(255, 255, 255, ${ss.alpha})`);
-                grad.addColorStop(0.4, `rgba(125, 211, 252, ${ss.alpha * 0.6})`);
-                grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-
-                ctx.save();
-                ctx.strokeStyle = grad;
-                ctx.lineWidth = 2;
-                ctx.lineCap = 'round';
-                ctx.beginPath();
-                ctx.moveTo(ss.x, ss.y);
-                ctx.lineTo(tailX, tailY);
-                ctx.stroke();
-                ctx.restore();
-
-                ss.x += Math.cos(ss.angle) * ss.speed;
-                ss.y += Math.sin(ss.angle) * ss.speed;
-                ss.alpha -= 0.018;
-
-                if (ss.alpha <= 0 || ss.x > canvas.width + 100 || ss.y > canvas.height + 100) {
-                    shootingStars.splice(i, 1);
-                }
-            }
-
-            // Partikel Ledakan Stardust
-            for (let i = stardustParticles.length - 1; i >= 0; i--) {
-                const p = stardustParticles[i];
-                ctx.save();
-                ctx.globalAlpha = p.alpha;
-                ctx.fillStyle = p.color;
-                ctx.shadowBlur = 10;
-                ctx.shadowColor = p.color;
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
-
-                p.x += p.vx;
-                p.y += p.vy;
-                p.vx *= 0.96;
-                p.vy *= 0.96;
-                p.alpha -= p.decay;
-
-                if (p.alpha <= 0) {
-                    stardustParticles.splice(i, 1);
-                }
-            }
-
-            requestAnimationFrame(animateStarfield);
-        }
-
-        window.addEventListener('resize', resizeCanvas);
-
-        /* ===================================================================
-           3. LO-FI CAFE SPACE RADIO (BUILT-IN WEB AUDIO API SYNTHESIZER)
-           =================================================================== */
-        class LoFiCafeSynth {
+        class CosmicAudioController {
             constructor() {
                 this.ctx = null;
-                this.isPlaying = false;
-                this.masterGain = null;
-                this.vinylNode = null;
-                this.loopTimer = null;
-                this.step = 0;
-                this.volume = 0.65;
+                this.chimeGain = null;
+                this.peakGain = null;
+                this.analyser = null;
+                this.fftData = null;
+                this.chimeTimer = null;
+                this.isChimeActive = false;
+                this.isPeakActive = false;
+                this.userMuted = false;
 
-                // Progresi akor Jazz Lo-Fi hangat (Fmaj7 -> Em7 -> Dm9 -> Cmaj9)
-                this.chords = [
-                    [174.61, 220.00, 261.63, 329.63, 392.00], // Fmaj9
-                    [164.81, 196.00, 246.94, 293.66, 392.00], // Em7
-                    [146.83, 174.61, 220.00, 261.63, 329.63], // Dm9
-                    [130.81, 196.00, 246.94, 293.66, 329.63]  // Cmaj9
-                ];
-                this.bassNotes = [87.31, 82.41, 73.42, 65.41]; // F2, E2, D2, C2
+                this.xcoolEl = document.getElementById('xcoolAudio');
+                this.xcoolSource = null;
+                this.fallbackPulseTimer = null;
+
+                // Nada harmonik lembut celesta (Fmaj9 / Cmaj9)
+                this.notes = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66];
+                this.noteIdx = 0;
             }
 
-            initContext() {
+            ensureContext() {
                 if (!this.ctx) {
                     const AudioCtx = window.AudioContext || window.webkitAudioContext;
                     this.ctx = new AudioCtx();
-                    this.masterGain = this.ctx.createGain();
-                    this.masterGain.gain.value = this.volume * 0.45;
-                    this.masterGain.connect(this.ctx.destination);
+
+                    this.chimeGain = this.ctx.createGain();
+                    this.chimeGain.gain.value = 0.12; // Whisper-soft relaxing level
+
+                    this.peakGain = this.ctx.createGain();
+                    this.peakGain.gain.value = 0.0;
+
+                    this.analyser = this.ctx.createAnalyser();
+                    this.analyser.fftSize = 256;
+                    this.fftData = new Uint8Array(this.analyser.frequencyBinCount);
+
+                    this.chimeGain.connect(this.ctx.destination);
+                    this.peakGain.connect(this.analyser);
+                    this.analyser.connect(this.ctx.destination);
+
+                    try {
+                        this.xcoolSource = this.ctx.createMediaElementSource(this.xcoolEl);
+                        this.xcoolSource.connect(this.peakGain);
+                    } catch (e) {}
                 }
                 if (this.ctx.state === 'suspended') {
                     this.ctx.resume();
                 }
             }
 
-            // Suara Vinyl Crackle hangat ala kafe
-            startVinylCrackle() {
-                if (this.vinylNode) return;
-                const bufferSize = this.ctx.sampleRate * 3;
-                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-                const data = buffer.getChannelData(0);
+            triggerCelestaBell(freq, delaySec = 0) {
+                if (!this.ctx || !this.isChimeActive || this.isPeakActive || this.userMuted) return;
+                const t = this.ctx.currentTime + delaySec;
 
-                for (let i = 0; i < bufferSize; i++) {
-                    // Noise lembut + letupan debu piringan hitam sesekali
-                    const baseNoise = (Math.random() * 2 - 1) * 0.004;
-                    const pop = Math.random() < 0.0008 ? (Math.random() * 2 - 1) * 0.14 : 0;
-                    data[i] = baseNoise + pop;
-                }
+                const lpf = this.ctx.createBiquadFilter();
+                lpf.type = 'lowpass';
+                lpf.frequency.setValueAtTime(1200, t);
 
-                const source = this.ctx.createBufferSource();
-                source.buffer = buffer;
-                source.loop = true;
+                const delay = this.ctx.createDelay();
+                delay.delayTime.value = 0.42;
+                const fb = this.ctx.createGain();
+                fb.gain.value = 0.30;
+                delay.connect(fb);
+                fb.connect(delay);
 
-                const filter = this.ctx.createBiquadFilter();
-                filter.type = 'bandpass';
-                filter.frequency.value = 1800;
-                filter.Q.value = 0.9;
-
-                const vinylGain = this.ctx.createGain();
-                vinylGain.gain.value = 0.35;
-
-                source.connect(filter);
-                filter.connect(vinylGain);
-                vinylGain.connect(this.masterGain);
-                source.start();
-                this.vinylNode = source;
-            }
-
-            stopVinylCrackle() {
-                if (this.vinylNode) {
-                    try { this.vinylNode.stop(); } catch (e) {}
-                    this.vinylNode = null;
-                }
-            }
-
-            // Electric Piano / Rhodes Lo-Fi hangat dengan Low-pass filter
-            playRhodesChord(freqs, duration) {
-                const now = this.ctx.currentTime;
-                const filter = this.ctx.createBiquadFilter();
-                filter.type = 'lowpass';
-                filter.frequency.setValueAtTime(950, now);
-                filter.frequency.exponentialRampToValueAtTime(520, now + duration);
-
-                const chordGain = this.ctx.createGain();
-                chordGain.gain.setValueAtTime(0.001, now);
-                chordGain.gain.linearRampToValueAtTime(0.16, now + 0.08);
-                chordGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-                filter.connect(chordGain);
-                chordGain.connect(this.masterGain);
-
-                freqs.forEach((freq, idx) => {
-                    const osc = this.ctx.createOscillator();
-                    osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
-                    // Sedikit detune analog ala kaset Lo-Fi
-                    osc.frequency.setValueAtTime(freq + (Math.random() * 1.4 - 0.7), now);
-                    osc.connect(filter);
-                    osc.start(now + idx * 0.025); // Strumming lembut
-                    osc.stop(now + duration + 0.05);
-                });
-            }
-
-            // Bassline bulat lembut
-            playBass(freq, duration) {
-                const now = this.ctx.currentTime;
                 const osc = this.ctx.createOscillator();
                 osc.type = 'sine';
-                osc.frequency.setValueAtTime(freq, now);
+                osc.frequency.setValueAtTime(freq, t);
 
-                const gain = this.ctx.createGain();
-                gain.gain.setValueAtTime(0.001, now);
-                gain.gain.linearRampToValueAtTime(0.24, now + 0.05);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                const harmonic = this.ctx.createOscillator();
+                harmonic.type = 'triangle';
+                harmonic.frequency.setValueAtTime(freq * 2, t);
+                const harmGain = this.ctx.createGain();
+                harmGain.gain.value = 0.05;
 
-                osc.connect(gain);
-                gain.connect(this.masterGain);
-                osc.start(now);
-                osc.stop(now + duration);
+                const env = this.ctx.createGain();
+                env.gain.setValueAtTime(0.0001, t);
+                env.gain.linearRampToValueAtTime(0.26, t + 0.08);
+                env.gain.exponentialRampToValueAtTime(0.0001, t + 2.8);
+
+                osc.connect(env);
+                harmonic.connect(harmGain);
+                harmGain.connect(env);
+
+                env.connect(lpf);
+                lpf.connect(this.chimeGain);
+                lpf.connect(delay);
+                delay.connect(this.chimeGain);
+
+                osc.start(t);
+                harmonic.start(t);
+                osc.stop(t + 2.85);
+                harmonic.stop(t + 2.85);
             }
 
-            // Kick Lo-Fi empuk
-            playKick() {
+            startRelaxingChimes() {
+                this.ensureContext();
+                if (this.isPeakActive || this.userMuted) return;
+                this.isChimeActive = true;
+
                 const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(115, now);
-                osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+                this.chimeGain.gain.cancelScheduledValues(now);
+                this.chimeGain.gain.setValueAtTime(this.chimeGain.gain.value, now);
+                this.chimeGain.gain.linearRampToValueAtTime(0.12, now + 1.2);
 
-                const gain = this.ctx.createGain();
-                gain.gain.setValueAtTime(0.32, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                if (this.chimeTimer) clearInterval(this.chimeTimer);
 
-                osc.connect(gain);
-                gain.connect(this.masterGain);
-                osc.start(now);
-                osc.stop(now + 0.23);
+                const sequence = () => {
+                    if (!this.isChimeActive || this.isPeakActive || this.userMuted) return;
+                    const n1 = this.notes[this.noteIdx % this.notes.length];
+                    const n2 = this.notes[(this.noteIdx + 2) % this.notes.length];
+                    const n3 = this.notes[(this.noteIdx + 4) % this.notes.length];
+                    this.triggerCelestaBell(n1, 0);
+                    this.triggerCelestaBell(n2, 0.65);
+                    if (Math.random() > 0.35) this.triggerCelestaBell(n3, 1.35);
+                    this.noteIdx = (this.noteIdx + 1) % this.notes.length;
+                };
+
+                sequence();
+                this.chimeTimer = setInterval(sequence, 2900);
+                this.syncPillUI();
             }
 
-            // Snare / Rimshot Lo-Fi teredam
-            playSnare() {
-                const now = this.ctx.currentTime;
-                const bufferSize = this.ctx.sampleRate * 0.14;
-                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-                const data = buffer.getChannelData(0);
-                for (let i = 0; i < bufferSize; i++) {
-                    data[i] = Math.random() * 2 - 1;
+            fadeOutRelaxingChimes() {
+                this.isChimeActive = false;
+                if (this.chimeTimer) {
+                    clearInterval(this.chimeTimer);
+                    this.chimeTimer = null;
                 }
-
-                const noise = this.ctx.createBufferSource();
-                noise.buffer = buffer;
-
-                const filter = this.ctx.createBiquadFilter();
-                filter.type = 'lowpass';
-                filter.frequency.value = 1400;
-
-                const gain = this.ctx.createGain();
-                gain.gain.setValueAtTime(0.14, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-
-                noise.connect(filter);
-                filter.connect(gain);
-                gain.connect(this.masterGain);
-                noise.start(now);
-            }
-
-            // Hi-hat halus
-            playHiHat(accent = false) {
-                const now = this.ctx.currentTime;
-                const bufferSize = this.ctx.sampleRate * 0.05;
-                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-                const data = buffer.getChannelData(0);
-                for (let i = 0; i < bufferSize; i++) {
-                    data[i] = Math.random() * 2 - 1;
+                if (this.ctx && this.chimeGain) {
+                    const now = this.ctx.currentTime;
+                    this.chimeGain.gain.cancelScheduledValues(now);
+                    this.chimeGain.gain.setValueAtTime(this.chimeGain.gain.value, now);
+                    this.chimeGain.gain.linearRampToValueAtTime(0.0001, now + 0.5);
                 }
-
-                const noise = this.ctx.createBufferSource();
-                noise.buffer = buffer;
-
-                const filter = this.ctx.createBiquadFilter();
-                filter.type = 'highpass';
-                filter.frequency.value = 5500;
-
-                const gain = this.ctx.createGain();
-                gain.gain.setValueAtTime(accent ? 0.055 : 0.03, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-
-                noise.connect(filter);
-                filter.connect(gain);
-                gain.connect(this.masterGain);
-                noise.start(now);
             }
 
-            // Nada lonceng bintang lembut saat mengklik rasi bintang
-            playStarChime(type = 'sky') {
-                this.initContext();
-                const now = this.ctx.currentTime;
-                const notes = type === 'sky'
-                    ? [523.25, 659.25, 783.99, 1046.50]  // C5, E5, G5, C6
-                    : [587.33, 739.99, 880.00, 1174.66]; // D5, F#5, A5, D6
+            toggleMute() {
+                this.ensureContext();
+                this.userMuted = !this.userMuted;
+                if (this.userMuted) {
+                    this.fadeOutRelaxingChimes();
+                } else if (!this.isPeakActive) {
+                    this.startRelaxingChimes();
+                }
+                this.syncPillUI();
+            }
 
-                notes.forEach((freq, i) => {
+            syncPillUI() {
+                const dot = document.getElementById('chime-indicator');
+                const lbl = document.getElementById('chime-label');
+                if (this.userMuted) {
+                    dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+                    lbl.textContent = '♪ Audio Dimatikan';
+                } else {
+                    dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                    lbl.textContent = '♪ Bintang Kling-Kling';
+                }
+            }
+
+            // Mulai X-COOL! pada detik ke-39 selama 73 detik (00:39 -> 01:52)
+            startXCoolSequence() {
+                this.ensureContext();
+                this.fadeOutRelaxingChimes();
+                this.stopXCoolSequence(false);
+                this.isPeakActive = true;
+
+                const now = this.ctx.currentTime;
+                this.peakGain.gain.cancelScheduledValues(now);
+                this.peakGain.gain.setValueAtTime(0.01, now);
+                this.peakGain.gain.linearRampToValueAtTime(0.85, now + 0.3);
+
+                // Putar #xcoolAudio mulai detik 39
+                try {
+                    this.xcoolEl.currentTime = 39.0;
+                    const playPromise = this.xcoolEl.play();
+                    if (playPromise !== undefined) {
+                        playPromise.catch(() => {
+                            // Jika xcool.mp3 belum dimasukkan user, jalankan fallback sub-bass pulse tanpa error
+                            this.startSilentFallbackPulse();
+                        });
+                    }
+                } catch (err) {
+                    this.startSilentFallbackPulse();
+                }
+            }
+
+            startSilentFallbackPulse() {
+                if (this.fallbackPulseTimer) clearInterval(this.fallbackPulseTimer);
+                this.fallbackPulseTimer = setInterval(() => {
+                    if (!this.isPeakActive || !this.ctx) return;
+                    const t = this.ctx.currentTime;
                     const osc = this.ctx.createOscillator();
                     osc.type = 'sine';
-                    osc.frequency.setValueAtTime(freq, now + i * 0.07);
+                    osc.frequency.setValueAtTime(52, t);
+                    osc.frequency.exponentialRampToValueAtTime(28, t + 0.25);
 
-                    const gain = this.ctx.createGain();
-                    gain.gain.setValueAtTime(0.001, now + i * 0.07);
-                    gain.gain.linearRampToValueAtTime(0.11, now + i * 0.07 + 0.02);
-                    gain.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.07 + 0.75);
+                    const g = this.ctx.createGain();
+                    g.gain.setValueAtTime(0.28, t);
+                    g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
 
-                    osc.connect(gain);
-                    gain.connect(this.masterGain);
-                    osc.start(now + i * 0.07);
-                    osc.stop(now + i * 0.07 + 0.8);
-                });
+                    osc.connect(g);
+                    g.connect(this.peakGain);
+                    osc.start(t);
+                    osc.stop(t + 0.32);
+                }, 480);
             }
 
-            start() {
-                this.initContext();
-                if (this.isPlaying) return;
-                this.isPlaying = true;
-                this.startVinylCrackle();
-
-                // Tempo santai 76 BPM (16th note = ~197ms)
-                const stepInterval = 197;
-                this.loopTimer = setInterval(() => {
-                    if (!this.isPlaying) return;
-                    const barStep = this.step % 16;
-                    const chordIndex = Math.floor(this.step / 16) % this.chords.length;
-
-                    // Akor Rhodes di awal birama
-                    if (barStep === 0) {
-                        this.playRhodesChord(this.chords[chordIndex], 3.0);
-                        this.playBass(this.bassNotes[chordIndex], 1.6);
-                    }
-                    // Sinkopasi lembut di tengah birama
-                    if (barStep === 10) {
-                        this.playBass(this.bassNotes[chordIndex] * 1.5, 0.9);
-                    }
-
-                    // Ketukan Lo-Fi Chillhop
-                    if (barStep === 0 || barStep === 7 || barStep === 10) {
-                        this.playKick();
-                    }
-                    if (barStep === 4 || barStep === 12) {
-                        this.playSnare();
-                    }
-                    if (barStep % 2 === 0) {
-                        this.playHiHat(barStep % 4 === 0);
-                    }
-
-                    this.step++;
-                }, stepInterval);
-
-                updatePlayerUI(true);
-            }
-
-            stop() {
-                this.isPlaying = false;
-                if (this.loopTimer) {
-                    clearInterval(this.loopTimer);
-                    this.loopTimer = null;
+            stopXCoolSequence(resumeChimes = true) {
+                this.isPeakActive = false;
+                if (this.fallbackPulseTimer) {
+                    clearInterval(this.fallbackPulseTimer);
+                    this.fallbackPulseTimer = null;
                 }
-                this.stopVinylCrackle();
-                updatePlayerUI(false);
-            }
+                try { this.xcoolEl.pause(); } catch (e) {}
 
-            toggle() {
-                if (this.isPlaying) {
-                    this.stop();
-                } else {
-                    this.start();
+                if (this.ctx && this.peakGain) {
+                    const now = this.ctx.currentTime;
+                    this.peakGain.gain.cancelScheduledValues(now);
+                    this.peakGain.gain.setValueAtTime(this.peakGain.gain.value, now);
+                    this.peakGain.gain.linearRampToValueAtTime(0.0001, now + 0.6);
+                }
+
+                if (resumeChimes && !this.userMuted) {
+                    setTimeout(() => this.startRelaxingChimes(), 650);
                 }
             }
 
-            setVolume(val) {
-                this.volume = val / 100;
-                if (this.masterGain && this.ctx) {
-                    this.masterGain.gain.setTargetAtTime(this.volume * 0.45, this.ctx.currentTime, 0.05);
-                }
+            getSubBassEnergy() {
+                if (!this.analyser || !this.isPeakActive || !this.fftData) return 0;
+                this.analyser.getByteFrequencyData(this.fftData);
+                let sum = 0;
+                for (let i = 0; i < 6; i++) sum += this.fftData[i];
+                return sum / (6 * 255);
             }
         }
 
-        const lofiSynth = new LoFiCafeSynth();
+        const audioEngine = new CosmicAudioController();
 
-        function updatePlayerUI(playing) {
-            const iconPlay = document.getElementById('icon-play');
-            const iconPause = document.getElementById('icon-pause');
-            const eq = document.getElementById('eq-visualizer');
-            const statusText = document.getElementById('audio-status-text');
+        // Inisialisasi audio lembut saat interaksi pertama pengguna di layar
+        const unlockInitialAudio = () => {
+            audioEngine.startRelaxingChimes();
+            window.removeEventListener('pointerdown', unlockInitialAudio);
+        };
+        window.addEventListener('pointerdown', unlockInitialAudio, { once: true });
 
-            if (playing) {
-                iconPlay.classList.add('hidden');
-                iconPause.classList.remove('hidden');
-                eq.classList.add('playing');
-                statusText.textContent = 'Sedang Mengudara • Lo-Fi Cafe Beats';
-            } else {
-                iconPlay.classList.remove('hidden');
-                iconPause.classList.add('hidden');
-                eq.classList.remove('playing');
-                statusText.textContent = 'Dijeda • Ketuk Play untuk musik kafe';
-            }
-        }
-
-        document.getElementById('btn-audio-toggle').addEventListener('click', () => {
-            lofiSynth.toggle();
+        document.getElementById('btn-toggle-chime').addEventListener('click', (e) => {
+            e.stopPropagation();
+            audioEngine.toggleMute();
         });
 
-        document.getElementById('volume-slider').addEventListener('input', (e) => {
-            lofiSynth.setVolume(e.target.value);
+        document.getElementById('btn-hide-pill').addEventListener('click', (e) => {
+            e.stopPropagation();
+            document.getElementById('audio-pill-expanded').classList.add('hidden');
+            const showBtn = document.getElementById('btn-show-pill');
+            showBtn.classList.remove('hidden');
+            showBtn.classList.add('flex');
+        });
+
+        document.getElementById('btn-show-pill').addEventListener('click', (e) => {
+            e.stopPropagation();
+            document.getElementById('audio-pill-expanded').classList.remove('hidden');
+            const showBtn = document.getElementById('btn-show-pill');
+            showBtn.classList.add('hidden');
+            showBtn.classList.remove('flex');
         });
 
         /* ===================================================================
-           4. KONTROL ANIMASI PEMBUKA & INTERAKSI PILIHAN RASI BINTANG
+           2. THREE.JS REALISTIC 3D SCI-FI SCENE + UNREALBLOOM + GLSL VOLUMETRIC
            =================================================================== */
-        document.getElementById('btn-start-exploration').addEventListener('click', () => {
-            const intro = document.getElementById('intro-overlay');
-            // Ledakan partikel di tengah layar saat memulai eksplorasi
-            createStardustBurst(window.innerWidth / 2, window.innerHeight / 2, 'sky');
-            // Mulai musik Lo-Fi Cafe secara otomatis saat interaksi pertama pengguna
-            lofiSynth.start();
+        let scene, camera, renderer, composer, bloomPass;
+        let starField, dustLanePoints, astrolabeGroup, lobbySceneGroup;
+        let manihotConstellation, perseaConstellation, filamentBeam;
+        let cinematicSceneGroup, containmentCoreMesh, lensingRingMesh;
+        let sevenStars = [], godRayShafts = [], shockwaves = [], arcFilaments = [], holoBotanicalMesh;
 
-            intro.classList.add('zoom-exit');
-            setTimeout(() => {
-                intro.style.display = 'none';
-            }, 950);
-        });
+        let isSequenceRunning = false;
+        let sequenceStartMs = 0;
+        let activePlantChoice = 'singkong';
+        const SEQUENCE_TOTAL_SEC = 73.0; // Tepat 73 detik (00:39 -> 01:52)
 
-        let isTransitioning = false;
+        // Kamera Interaktif Parallax & Intro Glide
+        let introProgress = 0;
+        let pointerX = 0, pointerY = 0;
+        let smoothRotX = 0, smoothRotY = 0;
 
-        function selectConstellation(plantKey, event) {
-            if (isTransitioning) return;
-            isTransitioning = true;
+        // Custom GLSL Volumetric God-Ray Shader Material
+        function createVolumetricBeamMaterial(hexColor) {
+            return new THREE.ShaderMaterial({
+                uniforms: {
+                    uColor: { value: new THREE.Color(hexColor) },
+                    uOpacity: { value: 0.0 },
+                    uTime: { value: 0.0 }
+                },
+                vertexShader: `
+                    varying vec2 vUv;
+                    varying vec3 vNormalView;
+                    void main() {
+                        vUv = uv;
+                        vNormalView = normalize(normalMatrix * normal);
+                        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                    }
+                `,
+                fragmentShader: `
+                    uniform vec3 uColor;
+                    uniform float uOpacity;
+                    uniform float uTime;
+                    varying vec2 vUv;
+                    varying vec3 vNormalView;
+                    void main() {
+                        float edgeFade = pow(abs(vNormalView.z), 1.8);
+                        float verticalFade = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.15, vUv.y);
+                        float shimmer = 0.85 + 0.15 * sin(vUv.y * 18.0 - uTime * 4.0);
+                        float alpha = edgeFade * verticalFade * shimmer * uOpacity;
+                        gl_FragColor = vec4(uColor, alpha);
+                    }
+                `,
+                transparent: true,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending,
+                side: THREE.DoubleSide
+            });
+        }
 
-            const plant = botanicalDatabase[plantKey];
-            const svgEl = document.getElementById(`svg-${plantKey}`);
-            const skySection = document.getElementById('sky-map-section');
+        // Tekstur Prosedural Difraksi Bintang Realistis
+        function createRealisticStarGlowTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
 
-            // 1. Efek suara lonceng kosmik
-            lofiSynth.playStarChime(plant.themeColor);
+            const g = ctx.createRadialGradient(64, 64, 1, 64, 64, 62);
+            g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+            g.addColorStop(0.18, 'rgba(224, 242, 254, 0.85)');
+            g.addColorStop(0.45, 'rgba(56, 189, 248, 0.22)');
+            g.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 128, 128);
 
-            // 2. Hitung posisi pusat rasi untuk ledakan stardust
-            const rect = svgEl.getBoundingClientRect();
-            const centerX = rect.left + rect.width / 2;
-            const centerY = rect.top + rect.height / 2;
-            createStardustBurst(centerX, centerY, plant.themeColor);
+            // Anamorphic horizontal & vertical lens flare
+            const flareH = ctx.createLinearGradient(0, 64, 128, 64);
+            flareH.addColorStop(0, 'rgba(255,255,255,0)');
+            flareH.addColorStop(0.5, 'rgba(255,255,255,0.75)');
+            flareH.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = flareH;
+            ctx.fillRect(4, 62.5, 120, 3);
 
-            // 3. Aktifkan animasi denyut bintang beruntun & cincin orbit
-            svgEl.classList.add('constellation-activating');
-            const starNodes = svgEl.querySelectorAll('.star-node');
-            starNodes.forEach((node, idx) => {
-                setTimeout(() => {
-                    node.setAttribute('r', parseFloat(node.getAttribute('r')) * 1.45);
-                }, idx * 55);
+            const flareV = ctx.createLinearGradient(64, 0, 64, 128);
+            flareV.addColorStop(0, 'rgba(255,255,255,0)');
+            flareV.addColorStop(0.5, 'rgba(255,255,255,0.55)');
+            flareV.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = flareV;
+            ctx.fillRect(62.5, 14, 3, 100);
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function initRealistic3DEngine() {
+            const canvas = document.getElementById('webgl-stage');
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x020308, 0.0022);
+
+            camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 8, 68);
+
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.15;
+
+            // Pencahayaan PBR Studio Kosmik (Key Light, Rim Light, Core Point Light)
+            const ambientLight = new THREE.AmbientLight(0x1e293b, 0.8);
+            scene.add(ambientLight);
+
+            const keyLight = new THREE.DirectionalLight(0xe0f2fe, 2.4);
+            keyLight.position.set(25, 35, 30);
+            scene.add(keyLight);
+
+            const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.8);
+            rimLight.position.set(-30, -15, -25);
+            scene.add(rimLight);
+
+            const warmAccentLight = new THREE.PointLight(0xf59e0b, 1.6, 90);
+            warmAccentLight.position.set(16, 6, 12);
+            scene.add(warmAccentLight);
+
+            // Post-Processing Composer dengan UnrealBloomPass
+            composer = new THREE.EffectComposer(renderer);
+            const renderPass = new THREE.RenderPass(scene, camera);
+            composer.addPass(renderPass);
+
+            bloomPass = new THREE.UnrealBloomPass(
+                new THREE.Vector2(window.innerWidth, window.innerHeight),
+                0.78, // Strength realistis tidak berlebihan
+                0.55, // Radius halo halus
+                0.72  // Threshold hanya objek bercahaya tinggi yang memancarkan bloom
+            );
+            composer.addPass(bloomPass);
+
+            // 1. MULTI-TEMPERATURE REALISTIC STARFIELD (O, B, A, F, G, K, M Stellar Temperatures)
+            const starCount = 5200;
+            const starGeo = new THREE.BufferGeometry();
+            const starPos = new Float32Array(starCount * 3);
+            const starCol = new Float32Array(starCount * 3);
+            const tempColors = [
+                new THREE.Color('#cad8ff'), // B-type blue-white
+                new THREE.Color('#ffffff'), // A-type pure white
+                new THREE.Color('#fff4e8'), // F-type warm white
+                new THREE.Color('#ffd2a1'), // K-type pale amber
+                new THREE.Color('#9bb0ff')  // O-type sapphire
+            ];
+
+            for (let i = 0; i < starCount; i++) {
+                const r = 45 + Math.random() * 420;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                starPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+                starPos[i * 3 + 2] = r * Math.cos(phi);
+
+                const c = tempColors[Math.floor(Math.random() * tempColors.length)];
+                starCol[i * 3] = c.r;
+                starCol[i * 3 + 1] = c.g;
+                starCol[i * 3 + 2] = c.b;
+            }
+            starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+            starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
+            starField = new THREE.Points(starGeo, new THREE.PointsMaterial({
+                size: 1.15,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.88
+            }));
+            scene.add(starField);
+
+            // 2. GALACTIC DUST LANE BAND
+            const dustCount = 1800;
+            const dustGeo = new THREE.BufferGeometry();
+            const dustPos = new Float32Array(dustCount * 3);
+            for (let i = 0; i < dustCount; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 28 + Math.random() * 65;
+                dustPos[i * 3] = Math.cos(angle) * dist;
+                dustPos[i * 3 + 1] = (Math.random() - 0.5) * 3.5 + Math.sin(angle * 2) * 2.5;
+                dustPos[i * 3 + 2] = Math.sin(angle) * dist - 15;
+            }
+            dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+            dustLanePoints = new THREE.Points(dustGeo, new THREE.PointsMaterial({
+                size: 0.75,
+                color: 0x64748b,
+                transparent: true,
+                opacity: 0.32
+            }));
+            scene.add(dustLanePoints);
+
+            // 3. ORBITAL ASTROLABE PBR (BRUSHED DARK TITANIUM RINGS) & 2 RASI BINTANG
+            lobbySceneGroup = new THREE.Group();
+            scene.add(lobbySceneGroup);
+
+            const titaniumMat = new THREE.MeshPhysicalMaterial({
+                color: 0x1e2536,
+                metalness: 0.88,
+                roughness: 0.28,
+                clearcoat: 0.45,
+                clearcoatRoughness: 0.25
             });
 
-            // 4. Zoom halus peta langit menuju panel detail botani
-            setTimeout(() => {
-                skySection.classList.add('zoom-into-star');
-            }, 380);
+            astrolabeGroup = new THREE.Group();
+            astrolabeGroup.position.set(0, 3.5, -6);
+            [22, 26.5, 31].forEach((rad, i) => {
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.12 + i * 0.03, 16, 120), titaniumMat);
+                ring.rotation.x = Math.PI * 0.35 + i * 0.25;
+                ring.rotation.y = i * 0.4;
+                astrolabeGroup.add(ring);
+            });
+            lobbySceneGroup.add(astrolabeGroup);
 
-            setTimeout(() => {
-                // Reset kondisi SVG rasi agar siap jika pengguna kembali
-                svgEl.classList.remove('constellation-activating');
-                starNodes.forEach((node) => {
-                    // Kembalikan ukuran radius normal
-                    node.setAttribute('r', '4.2');
+            const starSpriteTex = createRealisticStarGlowTexture();
+
+            // Rasi Manihot (7 Bintang - Sisi Kiri)
+            const manihotNodes = [
+                new THREE.Vector3(0, 5.5, 0.8),
+                new THREE.Vector3(-3.6, 3.2, -0.6),
+                new THREE.Vector3(3.6, 3.2, 0.6),
+                new THREE.Vector3(-5.2, -0.4, 0.9),
+                new THREE.Vector3(5.2, -0.4, -0.9),
+                new THREE.Vector3(0, -1.2, 0.0),
+                new THREE.Vector3(0, -6.0, 0.4)
+            ];
+            manihotConstellation = build3DConstellation(manihotNodes, 0x34d399, starSpriteTex);
+            manihotConstellation.position.set(-12.5, 4.2, 2);
+            lobbySceneGroup.add(manihotConstellation);
+
+            // Rasi Persea (7 Bintang - Sisi Kanan)
+            const perseaNodes = [
+                new THREE.Vector3(0, 5.8, 0.6),
+                new THREE.Vector3(-3.4, 2.2, -0.8),
+                new THREE.Vector3(3.4, 2.2, 0.8),
+                new THREE.Vector3(-4.4, -1.8, 0.7),
+                new THREE.Vector3(4.4, -1.8, -0.7),
+                new THREE.Vector3(0, -1.6, 1.1),
+                new THREE.Vector3(0, -5.8, -0.4)
+            ];
+            perseaConstellation = build3DConstellation(perseaNodes, 0xfbbf24, starSpriteTex);
+            perseaConstellation.position.set(12.5, 4.2, 2);
+            lobbySceneGroup.add(perseaConstellation);
+
+            // Filamen Energi Penghubung Antara Kedua Rasi
+            const curve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-12.5, 3.0, 2),
+                new THREE.Vector3(-4.0, 5.2, 0.5),
+                new THREE.Vector3(4.0, 2.4, 3.5),
+                new THREE.Vector3(12.5, 2.6, 2)
+            ]);
+            filamentBeam = new THREE.Mesh(
+                new THREE.TubeGeometry(curve, 48, 0.055, 8, false),
+                new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.55 })
+            );
+            lobbySceneGroup.add(filamentBeam);
+
+            // 4. OBJEK 3D REALISTIS UNTUK SEKUENS SINEMATIK 73 DETIK
+            build7StarsCinematicStage(starSpriteTex, titaniumMat);
+
+            // Mouse & Touch Parallax
+            const updatePointer = (x, y) => {
+                pointerX = (x / window.innerWidth) * 2 - 1;
+                pointerY = (y / window.innerHeight) * 2 - 1;
+            };
+            window.addEventListener('mousemove', (e) => updatePointer(e.clientX, e.clientY));
+            window.addEventListener('touchmove', (e) => {
+                if (e.touches.length > 0) updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                composer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            renderLoop();
+        }
+
+        function build3DConstellation(points, hexColor, spriteTex) {
+            const group = new THREE.Group();
+            const lineGeo = new THREE.BufferGeometry().setFromPoints(points);
+            const lineMat = new THREE.LineBasicMaterial({ color: hexColor, transparent: true, opacity: 0.72 });
+            group.add(new THREE.Line(lineGeo, lineMat));
+
+            points.forEach((p, idx) => {
+                const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+                    map: spriteTex,
+                    color: idx === 5 ? 0xffffff : hexColor,
+                    transparent: true,
+                    blending: THREE.AdditiveBlending
+                }));
+                sp.position.copy(p);
+                const scale = idx === 5 ? 3.4 : 2.5;
+                sp.scale.set(scale, scale, 1);
+                group.add(sp);
+            });
+            return group;
+        }
+
+        function build7StarsCinematicStage(starSpriteTex, titaniumMat) {
+            cinematicSceneGroup = new THREE.Group();
+            cinematicSceneGroup.visible = false;
+            scene.add(cinematicSceneGroup);
+
+            // Inti Penahan Planetarium Dark-Titanium + Cincin Lensa Gravitasi
+            containmentCoreMesh = new THREE.Mesh(
+                new THREE.IcosahedronGeometry(2.4, 2),
+                titaniumMat
+            );
+            cinematicSceneGroup.add(containmentCoreMesh);
+
+            lensingRingMesh = new THREE.Mesh(
+                new THREE.TorusGeometry(4.2, 0.08, 16, 100),
+                new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.0 })
+            );
+            cinematicSceneGroup.add(lensingRingMesh);
+
+            // 7 Bintang Kristal-Metalik + Ekor Plasma Terionisasi + Pilar Cahaya Volumetrik
+            const crystalMat = new THREE.MeshPhysicalMaterial({
+                color: 0xe0f2fe,
+                emissive: 0x38bdf8,
+                emissiveIntensity: 1.4,
+                metalness: 0.2,
+                roughness: 0.1,
+                transmission: 0.6
+            });
+
+            for (let i = 0; i < 7; i++) {
+                const unit = new THREE.Group();
+
+                // Inti Bintang Kristal Oktahedral 3D
+                const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 0), crystalMat);
+                unit.add(core);
+
+                // Flare Lensa Anamorfik
+                const flare = new THREE.Sprite(new THREE.SpriteMaterial({
+                    map: starSpriteTex,
+                    color: 0xe0f2fe,
+                    transparent: true,
+                    blending: THREE.AdditiveBlending
+                }));
+                flare.scale.set(6.5, 6.5, 1);
+                unit.add(flare);
+
+                // Ekor Kontrail Plasma Shooting Star (Shader Volumetrik)
+                const contrailGeo = new THREE.CylinderGeometry(0.04, 0.55, 18, 16, 1, true);
+                contrailGeo.translate(0, 9, 0);
+                const contrailMat = createVolumetricBeamMaterial(0x7dd3fc);
+                contrailMat.uniforms.uOpacity.value = 0.65;
+                const contrail = new THREE.Mesh(contrailGeo, contrailMat);
+                unit.add(contrail);
+
+                cinematicSceneGroup.add(unit);
+                sevenStars.push({ unit, core, flare, contrail, contrailMat });
+
+                // Pilar Cahaya God-Ray Vertikal per Bintang
+                const shaftGeo = new THREE.CylinderGeometry(0.45, 0.95, 46, 20, 1, true);
+                const shaftMat = createVolumetricBeamMaterial(0x38bdf8);
+                const shaft = new THREE.Mesh(shaftGeo, shaftMat);
+                cinematicSceneGroup.add(shaft);
+                godRayShafts.push({ mesh: shaft, mat: shaftMat });
+
+                // Filamen Busur Listrik ke Inti Pusat
+                const arcGeo = new THREE.CylinderGeometry(0.05, 0.05, 16, 8);
+                arcGeo.translate(0, 8, 0);
+                arcGeo.rotateX(Math.PI / 2);
+                const arcMat = new THREE.MeshBasicMaterial({
+                    color: 0xbae6fd,
+                    transparent: true,
+                    opacity: 0.0,
+                    blending: THREE.AdditiveBlending
                 });
-
-                skySection.classList.add('hidden');
-                skySection.classList.remove('zoom-into-star');
-
-                renderPlantDetail(plantKey);
-                isTransitioning = false;
-            }, 820);
-        }
-
-        function switchPlantDirectly(plantKey) {
-            const plant = botanicalDatabase[plantKey];
-            lofiSynth.playStarChime(plant.themeColor);
-            createStardustBurst(window.innerWidth / 2, 180, plant.themeColor);
-            renderPlantDetail(plantKey);
-        }
-
-        function renderPlantDetail(plantKey) {
-            const data = botanicalDatabase[plantKey];
-            const detailPanel = document.getElementById('detail-panel');
-            const contentCard = document.getElementById('detail-content-card');
-
-            // Update status tombol switch cepat
-            const btnSingkong = document.getElementById('quick-switch-singkong');
-            const btnAlpukat = document.getElementById('quick-switch-alpukat');
-
-            if (plantKey === 'singkong') {
-                btnSingkong.className = 'px-3.5 py-1.5 rounded-full font-semibold bg-sky-400 text-slate-950 shadow transition-all cursor-pointer';
-                btnAlpukat.className = 'px-3.5 py-1.5 rounded-full font-semibold text-slate-300 hover:text-white transition-all cursor-pointer';
-            } else {
-                btnAlpukat.className = 'px-3.5 py-1.5 rounded-full font-semibold bg-emerald-400 text-slate-950 shadow transition-all cursor-pointer';
-                btnSingkong.className = 'px-3.5 py-1.5 rounded-full font-semibold text-slate-300 hover:text-white transition-all cursor-pointer';
+                const arc = new THREE.Mesh(arcGeo, arcMat);
+                cinematicSceneGroup.add(arc);
+                arcFilaments.push(arc);
             }
 
-            const accentBadge = data.themeColor === 'sky'
-                ? 'bg-sky-500/20 text-sky-300 border-sky-400/30'
-                : 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30';
+            // Gelombang Kejut Radial (Shockwave Rings)
+            for (let i = 0; i < 3; i++) {
+                const sw = new THREE.Mesh(
+                    new THREE.RingGeometry(1.8, 2.15, 72),
+                    new THREE.MeshBasicMaterial({
+                        color: 0xbae6fd,
+                        side: THREE.DoubleSide,
+                        transparent: true,
+                        opacity: 0.0,
+                        blending: THREE.AdditiveBlending
+                    })
+                );
+                cinematicSceneGroup.add(sw);
+                shockwaves.push({ mesh: sw, phase: i * 0.33 });
+            }
 
-            const accentHeading = data.themeColor === 'sky' ? 'text-sky-300' : 'text-emerald-300';
-            const accentBorder = data.themeColor === 'sky' ? 'border-sky-400/25' : 'border-emerald-400/25';
+            // Hologram Struktur Botani 3D Laser-Scan
+            holoBotanicalMesh = new THREE.Group();
+            holoBotanicalMesh.visible = false;
+            cinematicSceneGroup.add(holoBotanicalMesh);
+        }
 
-            // Susun HTML Lengkap & Rapi untuk Identifikasi Botani
-            contentCard.innerHTML = `
-                <!-- Header Identitas Tumbuhan -->
-                <div class="border-b border-white/10 pb-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div>
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-tech border ${accentBadge} mb-2">
-                            <span>✦ ${data.constellationName} — ${data.badgeText}</span>
-                        </span>
-                        <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                            ${data.localName}
-                        </h2>
-                        <p class="text-base sm:text-lg italic text-amber-300 font-medium mt-0.5">
-                            ${data.scientificName}
-                        </p>
-                        <p class="text-xs sm:text-sm text-slate-400 mt-1">
-                            <strong class="text-slate-300">Nama Daerah:</strong> ${data.regionalNames}
-                        </p>
-                    </div>
+        function rebuildBotanicalHologram(plantKey) {
+            while (holoBotanicalMesh.children.length > 0) {
+                holoBotanicalMesh.remove(holoBotanicalMesh.children[0]);
+            }
+            const wireMat = new THREE.MeshBasicMaterial({
+                color: plantKey === 'singkong' ? 0x6ee7b7 : 0xfde68a,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.65
+            });
 
-                    <div class="bg-white/5 border ${accentBorder} rounded-2xl p-3.5 md:max-w-xs">
-                        <span class="text-[11px] font-tech uppercase tracking-wider text-slate-400 block">Nama Simplisia Farmakognosi</span>
-                        <p class="text-xs sm:text-sm font-semibold text-white mt-1 leading-relaxed">
-                            ${data.simplisiaName}
-                        </p>
-                    </div>
-                </div>
+            if (plantKey === 'singkong') {
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 6.5, 10), wireMat);
+                stem.position.y = -1.6;
+                holoBotanicalMesh.add(stem);
+                for (let i = 0; i < 7; i++) {
+                    const a = (i - 3) * 0.42;
+                    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.65, 4.8, 6), wireMat);
+                    leaf.position.set(Math.sin(a) * 2.3, 1.8 + Math.cos(a) * 1.8, 0);
+                    leaf.rotation.z = -a;
+                    holoBotanicalMesh.add(leaf);
+                }
+            } else {
+                const fruit = new THREE.Mesh(new THREE.SphereGeometry(3.4, 20, 18), wireMat);
+                fruit.scale.set(0.8, 1.32, 0.8);
+                holoBotanicalMesh.add(fruit);
 
-                <!-- Grid 2 Kolom: Klasifikasi Taksonomi & Morfologi -->
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                    <!-- Kolom Kiri: Klasifikasi Taksonomi (5 Kolom) -->
-                    <div class="lg:col-span-5 bg-slate-950/45 rounded-2xl p-4 sm:p-5 border border-white/10">
-                        <h3 class="text-sm sm:text-base font-bold ${accentHeading} flex items-center gap-2 mb-3.5">
-                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h7" />
+                const seed = new THREE.Mesh(
+                    new THREE.IcosahedronGeometry(1.5, 1),
+                    new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.85 })
+                );
+                seed.position.y = -0.9;
+                holoBotanicalMesh.add(seed);
+            }
+        }
+
+        /* ===================================================================
+           3. KONTROL SEKUENS SINEMATIK 3D 73 DETIK (00:39 -> 01:52)
+           =================================================================== */
+        function triggerSevenStarsSequence(plantKey) {
+            if (isSequenceRunning) return;
+            isSequenceRunning = true;
+            activePlantChoice = plantKey;
+            sequenceStartMs = performance.now();
+
+            document.getElementById('top-hud-bar').classList.add('hidden');
+            document.getElementById('lobby-interface').classList.add('hidden');
+            document.getElementById('botanical-dossier').classList.add('hidden');
+            document.getElementById('cinematic-overlay').classList.remove('hidden');
+
+            lobbySceneGroup.visible = false;
+            cinematicSceneGroup.visible = true;
+            rebuildBotanicalHologram(plantKey);
+
+            // Jalankan X-COOL! mulai detik ke-39 selama 73 detik
+            audioEngine.startXCoolSequence();
+        }
+
+        function finishSevenStarsSequence() {
+            if (!isSequenceRunning) return;
+            isSequenceRunning = false;
+
+            audioEngine.stopXCoolSequence(true);
+
+            document.getElementById('cinematic-overlay').classList.add('hidden');
+            document.getElementById('top-hud-bar').classList.remove('hidden');
+            document.getElementById('botanical-dossier').classList.remove('hidden');
+
+            cinematicSceneGroup.visible = false;
+            lobbySceneGroup.visible = true;
+            bloomPass.strength = 0.78;
+
+            openBotanicalDossier(activePlantChoice);
+        }
+
+        document.getElementById('btn-skip-cinematic').addEventListener('click', finishSevenStarsSequence);
+
+        function renderLoop() {
+            requestAnimationFrame(renderLoop);
+
+            const now = performance.now();
+            const t = now * 0.001;
+
+            smoothRotX += (pointerY * 0.18 - smoothRotX) * 0.05;
+            smoothRotY += (pointerX * 0.25 - smoothRotY) * 0.05;
+
+            starField.rotation.y = t * 0.015 + smoothRotY * 0.4;
+            dustLanePoints.rotation.y = -t * 0.022;
+
+            if (!isSequenceRunning) {
+                // Intro camera glide mulus pada saat pertama dibuka
+                if (introProgress < 1) {
+                    introProgress = Math.min(1, introProgress + 0.014);
+                    const ease = 1 - Math.pow(1 - introProgress, 3);
+                    camera.position.set(0, 8 - ease * 5.5, 68 - ease * 26);
+                } else {
+                    camera.position.x = smoothRotY * 8;
+                    camera.position.y = 2.5 - smoothRotX * 6;
+                    camera.position.z = 42;
+                }
+                camera.lookAt(0, 2.5, 0);
+
+                // Rotasi astrolabe & respirasi konstelasi
+                astrolabeGroup.children.forEach((ring, idx) => {
+                    ring.rotation.z = t * (0.08 + idx * 0.03) * (idx % 2 === 0 ? 1 : -1);
+                });
+                manihotConstellation.rotation.y = Math.sin(t * 0.6) * 0.18;
+                perseaConstellation.rotation.y = Math.cos(t * 0.6) * 0.18;
+            } else {
+                // ===========================================================
+                // 5 FASE REALISTIK 3D "7-STARS" SELAMA 73 DETIK (00:39 -> 01:52)
+                // ===========================================================
+                const elapsed = (now - sequenceStartMs) / 1000;
+                const bass = audioEngine.getSubBassEnergy();
+
+                const trackSec = Math.min(112, Math.floor(39 + elapsed));
+                const mm = String(Math.floor(trackSec / 60)).padStart(2, '0');
+                const ss = String(trackSec % 60).padStart(2, '0');
+                document.getElementById('cine-telemetry-timer').textContent = `${mm}:${ss}`;
+
+                const phaseEl = document.getElementById('cine-telemetry-phase');
+
+                // FASE 1 (0 - 12s): ATMOSPHERIC DESCENT
+                if (elapsed < 12.0) {
+                    phaseEl.textContent = 'PHASE 01 // ATMOSPHERIC DESCENT';
+                    holoBotanicalMesh.visible = false;
+                    containmentCoreMesh.visible = false;
+                    lensingRingMesh.material.opacity = 0;
+
+                    camera.position.set(Math.sin(elapsed * 0.5) * 4, 2, 38 - elapsed * 0.8);
+                    camera.lookAt(0, 0, 0);
+
+                    sevenStars.forEach((st, idx) => {
+                        const localT = Math.max(0, Math.min(1, (elapsed - idx * 1.2) / 1.8));
+                        const angle = (Math.PI * 2 * idx) / 7 - Math.PI / 2;
+                        const tx = Math.cos(angle) * 10;
+                        const ty = Math.sin(angle) * 10;
+
+                        st.unit.position.set(
+                            tx + (1 - localT) * 24,
+                            ty + (1 - localT) * 42,
+                            (1 - localT) * -45
+                        );
+                        st.contrail.visible = localT < 0.96;
+                        st.contrailMat.uniforms.uTime.value = t;
+                        st.unit.rotation.z = -0.45;
+                        godRayShafts[idx].mat.uniforms.uOpacity.value = 0;
+                        arcFilaments[idx].material.opacity = 0;
+                    });
+                }
+                // FASE 2 (12 - 28s): HEPTAGONAL ORBITAL LOCK & VOLUMETRIC GOD-RAYS
+                else if (elapsed < 28.0) {
+                    phaseEl.textContent = 'PHASE 02 // ORBITAL ARRAY LOCK';
+                    containmentCoreMesh.visible = true;
+                    containmentCoreMesh.rotation.y = elapsed * 0.8;
+                    containmentCoreMesh.rotation.x = elapsed * 0.5;
+
+                    const shake = bass * 0.95;
+                    camera.position.set(
+                        Math.sin(elapsed * 0.45 + smoothRotY) * 26 + (Math.random() - 0.5) * shake,
+                        5 + (Math.random() - 0.5) * shake,
+                        Math.cos(elapsed * 0.45 + smoothRotY) * 26
+                    );
+                    camera.lookAt(0, 0, 0);
+
+                    sevenStars.forEach((st, idx) => {
+                        st.contrail.visible = false;
+                        const angle = (Math.PI * 2 * idx) / 7 + elapsed * 0.9;
+                        const sx = Math.cos(angle) * 11;
+                        const sy = Math.sin(angle) * 11;
+                        st.unit.position.set(sx, sy, Math.sin(elapsed * 1.8 + idx) * 1.8);
+                        st.core.rotation.y = elapsed * 2.5;
+
+                        // Pilar God-Ray Vertikal
+                        const ray = godRayShafts[idx];
+                        ray.mesh.position.set(sx, 0, st.unit.position.z);
+                        ray.mat.uniforms.uTime.value = t;
+                        ray.mat.uniforms.uOpacity.value = 0.24 + bass * 0.25;
+
+                        // Busur Listrik ke Inti Titanium
+                        const arc = arcFilaments[idx];
+                        arc.position.copy(st.unit.position);
+                        arc.lookAt(0, 0, 0);
+                        arc.material.opacity = 0.35 + bass * 0.45;
+                    });
+
+                    shockwaves.forEach((sw) => {
+                        sw.phase = (sw.phase + 0.015 + bass * 0.02) % 1;
+                        const sc = 1 + sw.phase * 12;
+                        sw.mesh.scale.set(sc, sc, 1);
+                        sw.mesh.material.opacity = (1 - sw.phase) * 0.55;
+                    });
+                }
+                // FASE 3 (28 - 52s): SINGULARITY OVERDRIVE & LASER-SCANNED BOTANICAL HOLOGRAM
+                else if (elapsed < 52.0) {
+                    phaseEl.textContent = 'PHASE 03 // SINGULARITY OVERDRIVE';
+                    containmentCoreMesh.visible = false;
+                    holoBotanicalMesh.visible = true;
+                    holoBotanicalMesh.rotation.y = elapsed * 0.75;
+                    const pulse = 1 + bass * 0.16;
+                    holoBotanicalMesh.scale.set(pulse, pulse, pulse);
+
+                    lensingRingMesh.material.opacity = 0.65 + bass * 0.3;
+                    lensingRingMesh.rotation.x = Math.sin(elapsed * 0.7) * 0.4;
+                    lensingRingMesh.rotation.y = elapsed * 1.2;
+
+                    bloomPass.strength = 0.85 + bass * 0.45;
+
+                    const shake = bass * 1.25;
+                    camera.position.set(
+                        Math.sin(elapsed * 0.6 + smoothRotY) * 21 + (Math.random() - 0.5) * shake,
+                        2.5 + (Math.random() - 0.5) * shake,
+                        Math.cos(elapsed * 0.6 + smoothRotY) * 21
+                    );
+                    camera.lookAt(0, 0, 0);
+
+                    sevenStars.forEach((st, idx) => {
+                        const helix = elapsed * 1.9 + (Math.PI * 2 * idx) / 7;
+                        const yOff = ((idx - 3) * 2.1) + Math.sin(elapsed * 2.5 + idx) * 1.1;
+                        st.unit.position.set(Math.cos(helix) * 8.5, yOff, Math.sin(helix) * 8.5);
+
+                        godRayShafts[idx].mat.uniforms.uOpacity.value = 0.15;
+                        godRayShafts[idx].mesh.position.set(st.unit.position.x, 0, st.unit.position.z);
+
+                        const arc = arcFilaments[idx];
+                        arc.position.copy(st.unit.position);
+                        arc.lookAt(0, 0, 0);
+                        arc.material.opacity = 0.4 + bass * 0.5;
+                    });
+
+                    shockwaves.forEach((sw) => { sw.mesh.material.opacity = 0; });
+                }
+                // FASE 4 (52 - 65s): CELESTIAL CROWN PROJECTION
+                else if (elapsed < 65.0) {
+                    phaseEl.textContent = 'PHASE 04 // CELESTIAL CROWN';
+                    bloomPass.strength = 0.82;
+                    lensingRingMesh.material.opacity = 0.35;
+
+                    camera.position.set(Math.sin(elapsed * 0.35) * 22, 4, Math.cos(elapsed * 0.35) * 22);
+                    camera.lookAt(0, 1, 0);
+
+                    sevenStars.forEach((st, idx) => {
+                        const a = (Math.PI * 2 * idx) / 7 + elapsed * 0.7;
+                        st.unit.position.set(Math.cos(a) * 6.5, 7.5, Math.sin(a) * 6.5);
+                        godRayShafts[idx].mesh.position.set(st.unit.position.x, 0, st.unit.position.z);
+                        godRayShafts[idx].mat.uniforms.uOpacity.value = 0.28;
+                        arcFilaments[idx].position.copy(st.unit.position);
+                        arcFilaments[idx].lookAt(0, 0, 0);
+                        arcFilaments[idx].material.opacity = 0.32;
+                    });
+                }
+                // FASE 5 (65 - 73s): ZERO-GRAVITY DISSIPATION
+                else {
+                    phaseEl.textContent = 'PHASE 05 // TELEMETRY MATRIX READY';
+                    const fade = Math.max(0, 1 - (elapsed - 65.0) / 8.0);
+                    bloomPass.strength = 0.78;
+                    lensingRingMesh.material.opacity = 0.35 * fade;
+
+                    camera.position.set(0, 3, 22 + (1 - fade) * 20);
+                    camera.lookAt(0, 0, 0);
+
+                    sevenStars.forEach((st, idx) => {
+                        const a = (Math.PI * 2 * idx) / 7 + elapsed * 0.5;
+                        st.unit.position.set(Math.cos(a) * (6.5 + (1 - fade) * 8), 7.5 + (1 - fade) * 14, Math.sin(a) * (6.5 + (1 - fade) * 8));
+                        godRayShafts[idx].mat.uniforms.uOpacity.value = 0.28 * fade;
+                        arcFilaments[idx].material.opacity = 0.32 * fade;
+                    });
+
+                    if (elapsed >= SEQUENCE_TOTAL_SEC) {
+                        finishSevenStarsSequence();
+                    }
+                }
+            }
+
+            composer.render();
+        }
+
+        /* ===================================================================
+           4. DATA PRAKTIKUM BOTANI LENGKAP & ATLAS ANATOMI ORGAN INTERAKTIF
+           =================================================================== */
+        const floraDatabase = {
+            singkong: {
+                key: 'singkong',
+                code: '01 // MANIHOT ESCULENTA',
+                name: 'Singkong / Ketela Pohon',
+                latin: 'Manihot esculenta Crantz',
+                synonyms: 'Manihot utilissima Pohl, Jatropha manihot L.',
+                localNames: 'Ubi Kayu, Kaspe, Sampeu (Sunda), Telo Pohung (Jawa), Pohon Ubi (Melayu)',
+                simplicia: 'Manihot folium (Daun Singkong) & Manihot tuber (Umbi Akar)',
+                taxonomy: [
+                    ['Kingdom', 'Plantae'],
+                    ['Subkingdom', 'Tracheobionta (Tumbuhan Berpembuluh)'],
+                    ['Superdivisi', 'Spermatophyta (Tumbuhan Berbiji)'],
+                    ['Divisi', 'Magnoliophyta (Angiospermae)'],
+                    ['Kelas', 'Magnoliopsida (Dikotil)'],
+                    ['Subkelas', 'Rosidae'],
+                    ['Ordo', 'Malpighiales'],
+                    ['Famili', 'Euphorbiaceae'],
+                    ['Genus', 'Manihot'],
+                    ['Spesies', 'Manihot esculenta Crantz']
+                ],
+                organs: [
+                    {
+                        id: 'habitus',
+                        label: '1. Habitus Utuh',
+                        title: 'Habitus Perdu Tegak (Manihot esculenta)',
+                        desc: 'Perdu menahun berumur pendek (1–3 tahun) dengan tinggi 1,5–4 m. Sistem perakaran menyebar membentuk umbi akar penyimpan cadangan pati, batang tegak beruas dengan bekas tangkai daun menonjol, serta tajuk daun menjari di bagian ujung cabang.',
+                        organoleptic: 'Simplisia daun kering berwarna hijau kecokelatan, bau khas lemah, rasa agak kelat.',
+                        svg: `
+                            <svg viewBox="0 0 360 230" class="w-full h-auto rounded-xl bg-[#040711] border border-slate-700/60">
+                                <line x1="20" y1="168" x2="340" y2="168" stroke="#475569" stroke-width="1" stroke-dasharray="4 4" />
+                                <rect x="175" y="48" width="10" height="120" rx="2" fill="#78716c" />
+                                <line x1="180" y1="54" x2="122" y2="34" stroke="#e11d48" stroke-width="2" />
+                                <line x1="180" y1="54" x2="238" y2="34" stroke="#e11d48" stroke-width="2" />
+                                <line x1="180" y1="48" x2="180" y2="16" stroke="#e11d48" stroke-width="2" />
+                                <g fill="#15803d" stroke="#86efac" stroke-width="0.9">
+                                    <ellipse cx="118" cy="32" rx="24" ry="6" transform="rotate(-22 118 32)" />
+                                    <ellipse cx="242" cy="32" rx="24" ry="6" transform="rotate(22 242 32)" />
+                                    <ellipse cx="180" cy="18" rx="6" ry="18" />
+                                    <ellipse cx="164" cy="24" rx="5.5" ry="16" transform="rotate(-35 164 24)" />
+                                    <ellipse cx="196" cy="24" rx="5.5" ry="16" transform="rotate(35 196 24)" />
+                                </g>
+                                <path d="M177,170 C150,182 116,192 104,208 C115,216 154,202 179,178 Z" fill="#57534e" stroke="#a8a29e" />
+                                <path d="M183,170 C210,182 244,192 256,208 C245,216 206,202 181,178 Z" fill="#57534e" stroke="#a8a29e" />
+                                <path d="M180,172 C173,194 171,214 179,224 C187,222 188,196 182,174 Z" fill="#44403c" stroke="#a8a29e" />
+                                <line x1="238" y1="34" x2="295" y2="24" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="298" y="27" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Folium</text>
+                                <line x1="185" y1="108" x2="295" y2="108" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="298" y="111" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Caulis</text>
+                                <line x1="232" y1="196" x2="295" y2="196" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="298" y="199" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Tuber</text>
                             </svg>
-                            <span>Klasifikasi Taksonomi</span>
-                        </h3>
-                        <div class="divide-y divide-white/10 text-xs sm:text-sm">
-                            ${data.taxonomy.map(item => `
-                                <div class="py-2 flex justify-between items-center gap-2">
-                                    <span class="text-slate-400 font-medium">${item.rank}</span>
-                                    <span class="font-semibold text-slate-100 text-right ${item.rank === 'Spesies' || item.rank === 'Genus' ? 'italic text-amber-200' : ''}">
-                                        ${item.value}
-                                    </span>
-                                </div>
-                            `).join('')}
+                        `
+                    },
+                    {
+                        id: 'daun',
+                        label: '2. Daun (Folium)',
+                        title: 'Daun Tunggal Berbagi Menjari (Manihot folium)',
+                        desc: 'Helaian daun berbagi menjari dalam (palmatipartitus) terdiri atas 5–9 taju berbentuk lanset, ujung meruncing (acuminatus), tepi rata (integer), pertulangan menjari (palminervus), dengan tangkai daun panjang 10–25 cm berwarna hijau atau merah keunguan.',
+                        organoleptic: 'Mikroskopik: Stomata tipe anomositik pada epidermis bawah dan kristal kalsium oksalat bentuk roset (drusen).',
+                        svg: `
+                            <svg viewBox="0 0 360 230" class="w-full h-auto rounded-xl bg-[#040711] border border-slate-700/60">
+                                <line x1="180" y1="138" x2="180" y2="205" stroke="#e11d48" stroke-width="4" stroke-linecap="round" />
+                                <g fill="#166534" stroke="#86efac" stroke-width="1.2">
+                                    <path d="M180,136 C168,98 168,48 180,16 C192,48 192,98 180,136 Z" />
+                                    <path d="M180,136 C148,104 124,66 114,34 C138,58 160,94 180,136 Z" />
+                                    <path d="M180,136 C212,104 236,66 246,34 C222,58 200,94 180,136 Z" />
+                                    <path d="M180,136 C138,118 96,94 72,72 C104,84 144,106 180,136 Z" />
+                                    <path d="M180,136 C222,118 264,94 288,72 C256,84 216,106 180,136 Z" />
+                                </g>
+                                <line x1="180" y1="45" x2="275" y2="30" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="278" y="33" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Lobus lanset</text>
+                                <line x1="180" y1="175" x2="275" y2="175" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="278" y="178" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Petiolus (Tangkai)</text>
+                            </svg>
+                        `
+                    },
+                    {
+                        id: 'batang',
+                        label: '3. Batang (Caulis)',
+                        title: 'Batang Berkayu Beruas & Empulur (Caulis)',
+                        desc: 'Batang silindris berdiameter 2–4 cm, permukaan luar cokelat keabuan hingga kemerahan dengan tonjolan nodus bekas duduk daun yang jelas. Korteks mengandung pembuluh getah putih (lateks), sedangkan pusat batang tersusun atas empulur putih lunak.',
+                        organoleptic: 'Penampang melintang memperlihatkan cincin xilem sekunder berlignin mengelilingi empulur parenkimatis.',
+                        svg: `
+                            <svg viewBox="0 0 360 230" class="w-full h-auto rounded-xl bg-[#040711] border border-slate-700/60">
+                                <rect x="148" y="25" width="64" height="180" rx="8" fill="#57534e" stroke="#d6d3d1" stroke-width="1.4" />
+                                <rect x="162" y="34" width="36" height="162" rx="4" fill="#f5f5f4" opacity="0.85" />
+                                <path d="M148,74 L132,64 L148,60 Z" fill="#a8a29e" />
+                                <path d="M212,126 L228,116 L212,112 Z" fill="#a8a29e" />
+                                <line x1="180" y1="88" x2="265" y2="75" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="268" y="78" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Medulla (Empulur)</text>
+                                <line x1="212" y1="118" x2="265" y2="132" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="268" y="135" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Nodus (Buku)</text>
+                            </svg>
+                        `
+                    },
+                    {
+                        id: 'umbi_buah',
+                        label: '4. Umbi (Tuber)',
+                        title: 'Umbi Akar Penyimpan Amilum (Manihot tuber)',
+                        desc: 'Penebalan akar lateral berbentuk silindris memanjang (20–50 cm) yang terdiri atas 3 lapisan anatomi utama: kulit luar (periderm) cokelat bersisik, kulit dalam (korteks) putih-merah muda kaya glikosida sianogenik, serta daging umbi putih kekuningan padat pati.',
+                        organoleptic: 'Mikroskopik: Butir amilum khas berbentuk bulat terpotong (kettle-drum) dengan hilus sentral bercelah.',
+                        svg: `
+                            <svg viewBox="0 0 360 230" class="w-full h-auto rounded-xl bg-[#040711] border border-slate-700/60">
+                                <circle cx="165" cy="115" r="76" fill="#5d4037" stroke="#bcaaa4" stroke-width="1.8" />
+                                <circle cx="165" cy="115" r="68" fill="#fbcfe8" stroke="#f472b6" stroke-width="1.2" />
+                                <circle cx="165" cy="115" r="57" fill="#fef9c3" stroke="#eab308" stroke-width="1.2" />
+                                <circle cx="165" cy="115" r="7" fill="#ca8a04" />
+                                <line x1="238" y1="85" x2="275" y2="65" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="278" y="68" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Periderm</text>
+                                <line x1="226" y1="115" x2="275" y2="115" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="278" y="118" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Korteks</text>
+                                <line x1="195" y1="145" x2="275" y2="165" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="278" y="168" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Parenkim Pati</text>
+                            </svg>
+                        `
+                    },
+                    {
+                        id: 'bunga',
+                        label: '5. Bunga (Flos)',
+                        title: 'Perbungaan Majemuk Tandan Monoecious (Flos)',
+                        desc: 'Bunga berumah satu (monoecious) tersusun dalam tandan (racemus) di ketiak daun ujung. Bunga betina berukuran lebih besar terletak di pangkal tandan dan mekar lebih dulu (protogini) dibandingkan bunga jantan di bagian atas, masing-masing bertepal 5.',
+                        organoleptic: 'Warna tenda bunga kuning kehijauan dengan semburat kemerahan dan kepala putik bercabang 3.',
+                        svg: `
+                            <svg viewBox="0 0 360 230" class="w-full h-auto rounded-xl bg-[#040711] border border-slate-700/60">
+                                <line x1="175" y1="24" x2="175" y2="195" stroke="#4ade80" stroke-width="2.5" />
+                                <circle cx="158" cy="54" r="9" fill="#fde047" />
+                                <circle cx="192" cy="72" r="9" fill="#fde047" />
+                                <circle cx="152" cy="126" r="14" fill="#f472b6" stroke="#fbcfe8" stroke-width="1.2" />
+                                <circle cx="198" cy="148" r="14" fill="#f472b6" stroke="#fbcfe8" stroke-width="1.2" />
+                                <line x1="192" y1="72" x2="265" y2="62" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="268" y="65" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Flos masculus</text>
+                                <line x1="198" y1="148" x2="265" y2="148" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="268" y="151" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Flos femineus</text>
+                            </svg>
+                        `
+                    },
+                    {
+                        id: 'biji',
+                        label: '6. Biji & Buah',
+                        title: 'Buah Kotak Bersayap 6 & Biji Berkarunkula (Semen)',
+                        desc: 'Buah kapsul bulat berdiameter ±1,5 cm dengan 6 rusuk memanjang, pecah secara septisidal dan lokulisidal. Berisi 3 biji lonjong bercorak cokelat kelabu yang dilengkapi karunkula (tonjolan jaringan berminyak di ujung mikropil).',
+                        organoleptic: 'Endosperma biji kaya minyak lemak dengan testa keras berlignin.',
+                        svg: `
+                            <svg viewBox="0 0 360 230" class="w-full h-auto rounded-xl bg-[#040711] border border-slate-700/60">
+                                <circle cx="125" cy="115" r="42" fill="#15803d" stroke="#86efac" stroke-width="1.8" />
+                                <line x1="125" y1="73" x2="125" y2="157" stroke="#bbf7d0" stroke-width="1.4" />
+                                <line x1="89" y1="94" x2="161" y2="136" stroke="#bbf7d0" stroke-width="1.2" />
+                                <line x1="161" y1="94" x2="89" y2="136" stroke="#bbf7d0" stroke-width="1.2" />
+                                <ellipse cx="228" cy="118" rx="20" ry="30" fill="#78350f" stroke="#fcd34d" stroke-width="1.4" />
+                                <circle cx="228" cy="88" r="6" fill="#fef08a" />
+                                <line x1="228" y1="88" x2="275" y2="75" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="278" y="78" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Karunkula</text>
+                                <line x1="248" y1="125" x2="275" y2="135" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="278" y="138" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Semen (Biji)</text>
+                            </svg>
+                        `
+                    }
+                ],
+                phytochemicals: [
+                    ['Linamarin & Lotaustralin', 'Korteks Umbi & Daun Tua', 'Glikosida sianogenik (93% linamarin, 7% lotaustralin) yang terhidrolisis enzim linamarase menjadi HCN'],
+                    ['Rutin, Kuersetin & Kaempferol', 'Daun (Manihot folium)', 'Flavonoid glikosida penangkap radikal bebas (antioksidan) & penghambat siklooksigenase (antipiretik)'],
+                    ['Scopoletin', 'Umbi & Daun', 'Senyawa kumarin dengan aktivitas antiinflamasi dan analgesik ringan'],
+                    ['Tanin Terkondensasi & Saponin', 'Daun & Kulit Batang', 'Astrigensia mukosa usus (antidiare) dan antibakteri'],
+                    ['Zat Besi (Fe), Asam Folat & Vitamin C', 'Daun Muda', 'Kofaktor sintesis hemoglobin (antianemia)']
+                ],
+                benefits: [
+                    ['Antianemia & Peningkat Hemoglobin', 'Kombinasi zat besi non-heme dan vitamin C pada daun singkong meningkatkan absorpsi besi di duodenum untuk pembentukan eritrosit.'],
+                    ['Antipiretik (Penurun Demam)', 'Kuersetin dan rutin menekan pelepasan prostaglandin E2 di pusat termoregulasi hipotalamus.'],
+                    ['Antidiare (Astrigensia)', 'Tanin mengendapkan protein permukaan mukosa saluran cerna sehingga mengurangi hipersekresi cairan usus.'],
+                    ['Antirematik Topikal', 'Tapal daun segar yang ditumbuk membantu meredakan peradangan dan nyeri sendi lokal.']
+                ],
+                preparation: '1) Simplisia Kering (FHI): Lakukan sortasi basah daun segar, cuci bersih, tiriskan, rajang, lalu keringkan pada suhu 45–50°C hingga kadar air <10%. 2) Rebusan Empiris: Rebus 7–10 lembar daun singkong dalam 600 mL air dengan panci terbuka selama 20 menit hingga tersisa 300 mL agar uap HCN menguap sempurna sebelum diminum.',
+                safety: 'WAJIB DETOKSIFIKASI SIANOGENIK: Singkong mentah mengandung linamarin dan lotaustralin yang melepaskan asam sianida (HCN) toksik saat jaringan rusak. Selalu kupas kulit dalam umbi, rendam dalam air bersih, dan masak dalam wadah terbuka hingga matang sempurna.'
+            },
+
+            alpukat: {
+                key: 'alpukat',
+                code: '02 // PERSEA AMERICANA',
+                name: 'Alpukat',
+                latin: 'Persea americana Mill.',
+                synonyms: 'Persea gratissima C.F. Gaertn., Laurus persea L.',
+                localNames: 'Apuket (Sunda), Avokad, Pokat, Jambu Wolanda (Jawa)',
+                simplicia: 'Perseae folium (Daun Alpukat), Perseae fructus (Buah) & Perseae semen (Biji)',
+                taxonomy: [
+                    ['Kingdom', 'Plantae'],
+                    ['Subkingdom', 'Tracheobionta (Tumbuhan Berpembuluh)'],
+                    ['Superdivisi', 'Spermatophyta (Tumbuhan Berbiji)'],
+                    ['Divisi', 'Magnoliophyta (Angiospermae)'],
+                    ['Kelas', 'Magnoliopsida (Dikotil)'],
+                    ['Subkelas', 'Magnoliidae'],
+                    ['Ordo', 'Laurales'],
+                    ['Famili', 'Lauraceae'],
+                    ['Genus', 'Persea'],
+                    ['Spesies', 'Persea americana Mill.']
+                ],
+                organs: [
+                    {
+                        id: 'habitus',
+                        label: '1. Habitus Utuh',
+                        title: 'Habitus Pohon Evergreen (Persea americana)',
+                        desc: 'Pohon berkayu hijau abadi setinggi 10–20 m dengan tajuk rimbun membulat, perakaran tunggang kuat, batang bercabang simpodial cokelat keabuan, serta daun tunggal yang menggerombol di ujung ranting.',
+                        organoleptic: 'Simplisia daun kering berwarna hijau kecokelatan hingga cokelat kemerahan, bau aromatik khas lemah, rasa kelat agak pahit.',
+                        svg: `
+                            <svg viewBox="0 0 360 230" class="w-full h-auto rounded-xl bg-[#040711] border border-slate-700/60">
+                                <line x1="20" y1="175" x2="340" y2="175" stroke="#475569" stroke-width="1" stroke-dasharray="4 4" />
+                                <path d="M170,175 L173,98 L187,98 L190,175 Z" fill="#6d4c41" />
+                                <path d="M180,175 L180,220 M176,184 L148,210 M184,184 L212,210" stroke="#8d6e63" stroke-width="2.5" stroke-linecap="round" />
+                                <ellipse cx="180" cy="68" rx="78" ry="44" fill="#14532d" stroke="#4ade80" stroke-width="1.1" />
+                                <ellipse cx="148" cy="76" rx="40" ry="26" fill="#166534" />
+                                <ellipse cx="212" cy="76" rx="40" ry="26" fill="#166534" />
+                                <path d="M222,96 C216,106 214,116 222,119 C230,116 228,106 222,96 Z" fill="#65a30d" stroke="#bef264" />
+                                <line x1="245" y1="54" x2="292" y2="42" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="295" y="45" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Folium</text>
+                                <line x1="228" y1="108" x2="292" y2="108" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="295" y="111" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Fructus</text>
+                                <line x1="188" y1="145" x2="292" y2="145" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="295" y="148" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Caulis</text>
+                            </svg>
+                        `
+                    },
+                    {
+                        id: 'daun',
+                        label: '2. Daun (Folium)',
+                        title: 'Daun Tunggal Jorong Menjangat (Perseae folium)',
+                        desc: 'Daun tunggal bertangkai 1,5–5 cm, tersusun spiral di ujung ranting. Helaian berbentuk jorong (elips) hingga bulat telur memanjang (10–20 cm), ujung meruncing, pangkal runcing, tepi rata, tekstur agak kaku seperti kulit (coriaceous), pucuk muda berwarna merah tembaga.',
+                        organoleptic: 'Mikroskopik: Sel minyak idioblas bulat berisi minyak atsiri kuning kehijauan dan stomata tipe parasitik.',
+                        svg: `
+                            <svg viewBox="0 0 360 230" class="w-full h-auto rounded-xl bg-[#040711] border border-slate-700/60">
+                                <line x1="175" y1="168" x2="175" y2="208" stroke="#84cc16" stroke-width="4" stroke-linecap="round" />
+                                <path d="M175,22 C218,56 230,118 175,170 C120,118 132,56 175,22 Z" fill="#15803d" stroke="#86efac" stroke-width="1.4" />
+                                <line x1="175" y1="26" x2="175" y2="168" stroke="#dcfce7" stroke-width="1.6" />
+                                <path d="M175,138 Q150,122 140,104 M175,138 Q200,122 210,104 M175,98 Q148,82 138,64 M175,98 Q202,82 212,64" stroke="#bbf7d0" stroke-width="1.1" fill="none" />
+                                <line x1="210" y1="88" x2="275" y2="75" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="278" y="78" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Lamina (Helaian)</text>
+                                <line x1="175" y1="115" x2="275" y2="125" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="278" y="128" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Costa (Ibu Tulang)</text>
+                            </svg>
+                        `
+                    },
+                    {
+                        id: 'batang',
+                        label: '3. Batang (Caulis)',
+                        title: 'Batang Berkayu & Korteks Berlentisel (Caulis)',
+                        desc: 'Kulit batang berwarna cokelat keabuan, beralur dangkal memanjang dengan lentisel jelas. Ranting muda berwarna hijau kekuningan dan berambut halus (pubescent) berwarna cokelat kemerahan.',
+                        organoleptic: 'Mikroskopik: Kelompok sel batu (brakhisklereida) berdinding tebal dan sel lendir pada parenkim korteks.',
+                        svg: `
+                            <svg viewBox="0 0 360 230" class="w-full h-auto rounded-xl bg-[#040711] border border-slate-700/60">
+                                <rect x="148" y="25" width="64" height="180" rx="8" fill="#5d4037" stroke="#bcaaa4" stroke-width="1.4" />
+                                <rect x="160" y="32" width="40" height="166" rx="4" fill="#b45309" opacity="0.65" />
+                                <line x1="165" y1="45" x2="165" y2="180" stroke="#451a03" stroke-width="1.4" stroke-dasharray="8 6" />
+                                <line x1="195" y1="55" x2="195" y2="175" stroke="#451a03" stroke-width="1.4" stroke-dasharray="8 6" />
+                                <line x1="212" y1="95" x2="270" y2="85" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="273" y="88" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Korteks &amp; Lentisel</text>
+                            </svg>
+                        `
+                    },
+                    {
+                        id: 'umbi_buah',
+                        label: '4. Buah (Fructus)',
+                        title: 'Buah Buni Berbentuk Pir (Perseae fructus)',
+                        desc: 'Buah buni (berry) berbiji tunggal berbentuk pir hingga bulat telur (panjang 7–20 cm). Eksokarp hijau tua hingga ungu kehitaman berbintik lentisel, mesokarp (daging buah) tebal lembut hijau kekuningan kaya asam oleat, dan endokarp berupa selaput tipis.',
+                        organoleptic: 'Mikroskopik: Parenkim mesokarp penuh tetes minyak lemak yang terwarnai merah oleh Sudan III.',
+                        svg: `
+                            <svg viewBox="0 0 360 230" class="w-full h-auto rounded-xl bg-[#040711] border border-slate-700/60">
+                                <path d="M168,24 C198,24 228,96 223,146 C220,178 196,196 168,196 C140,196 116,178 113,146 C108,96 138,24 168,24 Z" fill="#14532d" stroke="#86efac" stroke-width="1.8" />
+                                <path d="M168,30 C194,30 221,97 216,144 C213,172 192,189 168,189 C144,189 123,172 120,144 C115,97 142,30 168,30 Z" fill="#bef264" />
+                                <circle cx="168" cy="134" r="30" fill="#78350f" stroke="#f59e0b" stroke-width="1.4" />
+                                <line x1="215" y1="88" x2="272" y2="74" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="275" y="77" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Eksokarp</text>
+                                <line x1="205" y1="125" x2="272" y2="122" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="275" y="125" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Mesokarp</text>
+                                <line x1="196" y1="150" x2="272" y2="168" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="275" y="171" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Semen (Biji)</text>
+                            </svg>
+                        `
+                    },
+                    {
+                        id: 'bunga',
+                        label: '5. Bunga (Flos)',
+                        title: 'Bunga Majemuk Malai Berkatup 4 (Flos)',
+                        desc: 'Perbungaan malai (panicula) di ujung ranting berwarna kuning kehijauan. Setiap bunga hermafrodit memiliki 6 tepal dalam 2 lingkaran, 9 benang sari fertil yang kepala sarinya membuka dengan 4 katup kecil (valvular), 3 staminodia, dan bakal buah menumpang.',
+                        organoleptic: 'Ciri diagnostik Lauraceae: Pembukaan kepala sari (anthera) melalui 4 katup terangkat.',
+                        svg: `
+                            <svg viewBox="0 0 360 230" class="w-full h-auto rounded-xl bg-[#040711] border border-slate-700/60">
+                                <g transform="translate(170, 115)">
+                                    <ellipse cx="0" cy="-46" rx="13" ry="24" fill="#d9f99d" stroke="#84cc16" />
+                                    <ellipse cx="42" cy="-22" rx="13" ry="24" transform="rotate(60 42 -22)" fill="#d9f99d" stroke="#84cc16" />
+                                    <ellipse cx="42" cy="22" rx="13" ry="24" transform="rotate(120 42 22)" fill="#d9f99d" stroke="#84cc16" />
+                                    <ellipse cx="0" cy="46" rx="13" ry="24" fill="#d9f99d" stroke="#84cc16" />
+                                    <ellipse cx="-42" cy="22" rx="13" ry="24" transform="rotate(60 -42 22)" fill="#d9f99d" stroke="#84cc16" />
+                                    <ellipse cx="-42" cy="-22" rx="13" ry="24" transform="rotate(120 -42 -22)" fill="#d9f99d" stroke="#84cc16" />
+                                    <circle cx="0" cy="0" r="20" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-dasharray="4 4" />
+                                    <circle cx="0" cy="4" r="10" fill="#4ade80" stroke="#14532d" stroke-width="1.4" />
+                                </g>
+                                <line x1="212" y1="88" x2="275" y2="75" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="278" y="78" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">6 Tepal</text>
+                                <line x1="190" y1="115" x2="275" y2="128" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="278" y="131" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">9 Stamen</text>
+                            </svg>
+                        `
+                    },
+                    {
+                        id: 'biji',
+                        label: '6. Biji (Semen)',
+                        title: 'Biji Dikotil Besar & Testa Tipis (Perseae semen)',
+                        desc: 'Biji tunggal bulat besar (diameter 3–5 cm) diselubungi dua lapisan kulit biji (testa) cokelat tipis kering dan terdiri atas 2 keping lembaga (kotiledon) padat berwarna putih gading yang cepat teroksidasi menjadi jingga kemerahan saat dibelah.',
+                        organoleptic: 'Mikroskopik: Jaringan parenkim kotiledon padat butir amilum lonjong serta sel idioblas polifenol.',
+                        svg: `
+                            <svg viewBox="0 0 360 230" class="w-full h-auto rounded-xl bg-[#040711] border border-slate-700/60">
+                                <circle cx="165" cy="115" r="62" fill="#78350f" stroke="#fbbf24" stroke-width="2" />
+                                <circle cx="165" cy="115" r="54" fill="#fed7aa" />
+                                <line x1="165" y1="61" x2="165" y2="169" stroke="#9a3412" stroke-width="1.8" stroke-dasharray="5 3" />
+                                <line x1="224" y1="95" x2="275" y2="82" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="278" y="85" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">Testa</text>
+                                <line x1="192" y1="135" x2="275" y2="145" stroke="#38bdf8" stroke-width="0.9" />
+                                <text x="278" y="148" fill="#bae6fd" font-size="9" font-family="JetBrains Mono">2 Kotiledon</text>
+                            </svg>
+                        `
+                    }
+                ],
+                phytochemicals: [
+                    ['Persenone A & Persenone B', 'Daging Buah & Biji', 'Asetogenin rantai panjang yang menghambat generasi superoksida (O2-) dan oksida nitrat proinflamasi (iNOS)'],
+                    ['Persin', 'Daun, Kulit Batang & Biji', 'Senyawa asetogenin fungisidal alami pada tanaman (aman dalam dekokta daun dosis wajar pada manusia)'],
+                    ['Epicatechin, Procyanidin & Kuersetin', 'Daun (Perseae folium) & Biji', 'Flavonoid polifenol vasodilator endotel, antioksidan kuat, & penghambat agregasi kristal batu ginjal'],
+                    ['Beta-Sitosterol & Asam Oleat (MUFA)', 'Daging Buah (Mesokarp)', 'Fitosterol dan asam lemak tak jenuh tunggal penurun absorpsi kolesterol LDL'],
+                    ['Kalium (K) & Tokoferol (Vit. E)', 'Daun & Buah', 'Elektrolit natriuretik pendukung keseimbangan tekanan darah']
+                ],
+                benefits: [
+                    ['Antihipertensi (Vasodilator Endotel)', 'Infusa daun alpukat merangsang pelepasan Nitric Oxide (NO) untuk relaksasi otot polos vaskular sekaligus meningkatkan ekskresi natrium.'],
+                    ['Diuretik & Antilitiasis (Peluruh Batu Ginjal)', 'Kandungan kalium dan flavonoid tinggi meningkatkan laju filtrasi glomerulus serta mencegah kristalisasi kalsium oksalat di saluran kemih.'],
+                    ['Hipolipidemik & Kardioprotektif', 'Asam oleat dan beta-sitosterol menurunkan kadar kolesterol LDL dan trigliserida plasma.'],
+                    ['Antiinflamasi & Analgesik Empiris', 'Rebusan daun alpukat digunakan secara tradisional untuk meredakan nyeri pinggang dan peradangan ringan.']
+                ],
+                preparation: '1) Simplisia Daun (FHI): Pilih daun alpukat dewasa yang sehat, cuci bersih, keringkan pada suhu 45°C hingga rapuh, simpan dalam wadah kedap cahaya. 2) Dekokta / Infusa Empiris: Rebus 5–7 lembar daun alpukat dalam 600 mL air hingga tersisa 200 mL, saring dan minum hangat 1–2 kali sehari.',
+                safety: 'KONTRAINDIKASI & INTERAKSI: Hindari penggunaan bersamaan dengan obat antihipertensi atau diuretik sintetik dosis tinggi tanpa pemantauan tekanan darah untuk mencegah hipotensi. Penderita alergi lateks dapat mengalami reaksi silang (latex-fruit syndrome).'
+            }
+        };
+
+        let activeOrganIdx = { singkong: 0, alpukat: 0 };
+        let activeTabKey = { singkong: 'taksonomi', alpukat: 'taksonomi' };
+
+        function openBotanicalDossier(plantKey) {
+            const data = floraDatabase[plantKey];
+            const btnS = document.getElementById('btn-dossier-singkong');
+            const btnA = document.getElementById('btn-dossier-alpukat');
+
+            if (plantKey === 'singkong') {
+                btnS.className = 'px-4 py-2 rounded-full font-mono text-xs border bg-emerald-500/25 text-emerald-200 border-emerald-400/70 cursor-pointer';
+                btnA.className = 'px-4 py-2 rounded-full font-mono text-xs border bg-slate-900/70 text-slate-400 border-slate-700 hover:border-amber-400/60 cursor-pointer';
+            } else {
+                btnA.className = 'px-4 py-2 rounded-full font-mono text-xs border bg-amber-500/25 text-amber-200 border-amber-400/70 cursor-pointer';
+                btnS.className = 'px-4 py-2 rounded-full font-mono text-xs border bg-slate-900/70 text-slate-400 border-slate-700 hover:border-emerald-400/60 cursor-pointer';
+            }
+
+            const mount = document.getElementById('dossier-content-mount');
+            mount.innerHTML = `
+                <!-- Header Identitas Spesies -->
+                <div class="scifi-glass rounded-3xl p-6 sm:p-8">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-700/60 pb-5">
+                        <div>
+                            <span class="font-mono text-[11px] tracking-[0.16em] text-sky-400 font-semibold">${data.code}</span>
+                            <h2 class="font-display text-2xl sm:text-4xl font-bold text-white mt-1">${data.name}</h2>
+                            <p class="text-base sm:text-lg italic text-slate-300 mt-0.5">${data.latin}</p>
+                            <p class="text-xs text-slate-400 mt-2"><strong class="text-slate-300">Sinonim:</strong> <span class="italic">${data.synonyms}</span></p>
+                            <p class="text-xs text-slate-400"><strong class="text-slate-300">Nama Daerah:</strong> ${data.localNames}</p>
+                        </div>
+                        <div class="bg-black/40 border border-slate-700/70 rounded-2xl p-4 md:max-w-xs">
+                            <span class="font-mono text-[10px] tracking-widest text-slate-400 uppercase block">Simplisia Resmi</span>
+                            <p class="text-xs sm:text-sm font-semibold text-white mt-1">${data.simplicia}</p>
                         </div>
                     </div>
 
-                    <!-- Kolom Kanan: Identifikasi Morfologi & Simplisia (7 Kolom) -->
-                    <div class="lg:col-span-7 bg-slate-950/45 rounded-2xl p-4 sm:p-5 border border-white/10">
-                        <h3 class="text-sm sm:text-base font-bold ${accentHeading} flex items-center gap-2 mb-3.5">
-                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                            </svg>
-                            <span>Identifikasi Morfologi &amp; Organ Tumbuhan</span>
-                        </h3>
-                        <div class="space-y-3">
-                            ${data.morphology.map(m => `
-                                <div class="p-3 rounded-xl bg-white/[0.03] border border-white/5">
-                                    <h4 class="text-xs sm:text-sm font-bold text-white mb-1">• ${m.organ}</h4>
-                                    <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${m.desc}</p>
-                                </div>
+                    <!-- Atlas Anatomi Organ Interaktif (6 Bagian) -->
+                    <div class="mt-6 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="font-hud text-xs sm:text-sm font-bold tracking-wider text-white uppercase">
+                                Atlas Anatomi &amp; Bagian Tumbuhan
+                            </h3>
+                            <span class="font-mono text-[11px] text-slate-400">Pilih bagian organ untuk inspeksi morfologi</span>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                            ${data.organs.map((o, idx) => `
+                                <button onclick="selectAtlasOrgan('${plantKey}', ${idx})" id="atlas-btn-${idx}"
+                                        class="px-3 py-2.5 rounded-xl font-mono text-[11px] font-semibold border text-left transition-all cursor-pointer">
+                                    ${o.label}
+                                </button>
                             `).join('')}
                         </div>
+
+                        <div id="atlas-viewer-box" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center bg-black/35 border border-slate-800 rounded-2xl p-4 sm:p-5"></div>
                     </div>
                 </div>
 
-                <!-- Bagian Kandungan Fitokimia -->
-                <div class="bg-slate-950/45 rounded-2xl p-4 sm:p-5 border border-white/10">
-                    <h3 class="text-sm sm:text-base font-bold ${accentHeading} flex items-center gap-2 mb-3.5">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
-                        </svg>
-                        <span>Kandungan Senyawa Fitokimia Utama</span>
-                    </h3>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        ${data.phytochemicals.map(phyto => `
-                            <div class="p-3 rounded-xl bg-white/[0.04] border ${accentBorder}">
-                                <p class="text-xs sm:text-sm font-bold text-amber-200">${phyto.name}</p>
-                                <p class="text-xs text-slate-300 mt-1 leading-relaxed">${phyto.role}</p>
-                            </div>
-                        `).join('')}
-                    </div>
-                </div>
-
-                <!-- Bagian Manfaat Pengobatan Empiris & Cara Pemanfaatan -->
-                <div class="bg-slate-950/45 rounded-2xl p-4 sm:p-5 border border-white/10 space-y-4">
-                    <h3 class="text-sm sm:text-base font-bold ${accentHeading} flex items-center gap-2">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                        </svg>
-                        <span>Manfaat Pengobatan Empiris &amp; Farmakologis</span>
-                    </h3>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        ${data.benefits.map((b, index) => `
-                            <div class="p-3.5 rounded-xl bg-white/[0.03] border border-white/10">
-                                <div class="flex items-center gap-2 mb-1.5">
-                                    <span class="w-5 h-5 rounded-full ${accentBadge} border text-[11px] font-bold flex items-center justify-center flex-shrink-0">
-                                        ${index + 1}
-                                    </span>
-                                    <h4 class="text-xs sm:text-sm font-bold text-white">${b.title}</h4>
-                                </div>
-                                <p class="text-xs text-slate-300 leading-relaxed">${b.detail}</p>
-                            </div>
-                        `).join('')}
+                <!-- 5 Tab Kajian Praktikum Botani -->
+                <div class="scifi-glass rounded-3xl p-6 sm:p-8 space-y-5">
+                    <div class="flex flex-wrap gap-2 border-b border-slate-700/60 pb-4">
+                        <button onclick="selectDossierTab('${plantKey}', 'taksonomi')" id="dtab-taksonomi" class="px-4 py-2 rounded-full font-mono text-xs font-semibold border transition-all cursor-pointer">
+                            1. Taksonomi &amp; Identitas
+                        </button>
+                        <button onclick="selectDossierTab('${plantKey}', 'morfologi')" id="dtab-morfologi" class="px-4 py-2 rounded-full font-mono text-xs font-semibold border transition-all cursor-pointer">
+                            2. Morfologi &amp; Makroskopis
+                        </button>
+                        <button onclick="selectDossierTab('${plantKey}', 'fitokimia')" id="dtab-fitokimia" class="px-4 py-2 rounded-full font-mono text-xs font-semibold border transition-all cursor-pointer">
+                            3. Kandungan Fitokimia
+                        </button>
+                        <button onclick="selectDossierTab('${plantKey}', 'manfaat')" id="dtab-manfaat" class="px-4 py-2 rounded-full font-mono text-xs font-semibold border transition-all cursor-pointer">
+                            4. Manfaat &amp; Khasiat Empiris
+                        </button>
+                        <button onclick="selectDossierTab('${plantKey}', 'keamanan')" id="dtab-keamanan" class="px-4 py-2 rounded-full font-mono text-xs font-semibold border transition-all cursor-pointer">
+                            5. Cara Pengolahan &amp; Keamanan
+                        </button>
                     </div>
 
-                    <!-- Cara Pengolahan / Pemanfaatan -->
-                    <div class="p-3.5 rounded-xl bg-indigo-950/40 border border-indigo-400/25">
-                        <h4 class="text-xs sm:text-sm font-bold text-indigo-200 mb-1">⚗️ Cara Penyiapan &amp; Pemanfaatan Empiris:</h4>
-                        <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${data.preparation}</p>
-                    </div>
-
-                    <!-- Catatan Keamanan Farmakognosi -->
-                    <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/35">
-                        <p class="text-xs sm:text-sm text-amber-200 leading-relaxed font-medium">
-                            ⚠️ ${data.safetyNote}
-                        </p>
-                    </div>
+                    <div id="dossier-tab-body"></div>
                 </div>
             `;
 
-            detailPanel.classList.remove('hidden');
             window.scrollTo({ top: 0, behavior: 'smooth' });
-
-            requestAnimationFrame(() => {
-                detailPanel.classList.remove('opacity-0', 'translate-y-4');
-                detailPanel.classList.add('opacity-100', 'translate-y-0');
-            });
+            selectAtlasOrgan(plantKey, activeOrganIdx[plantKey] || 0);
+            selectDossierTab(plantKey, activeTabKey[plantKey] || 'taksonomi');
         }
 
-        // Tombol Kembali ke Peta Rasi Bintang
-        document.getElementById('btn-back-to-map').addEventListener('click', () => {
-            const detailPanel = document.getElementById('detail-panel');
-            const skySection = document.getElementById('sky-map-section');
+        function selectAtlasOrgan(plantKey, idx) {
+            activeOrganIdx[plantKey] = idx;
+            const data = floraDatabase[plantKey];
+            const org = data.organs[idx];
 
-            detailPanel.classList.add('opacity-0', 'translate-y-4');
-            setTimeout(() => {
-                detailPanel.classList.add('hidden');
-                skySection.classList.remove('hidden');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            }, 320);
+            data.organs.forEach((_, i) => {
+                const btn = document.getElementById(`atlas-btn-${i}`);
+                if (!btn) return;
+                btn.className = i === idx
+                    ? 'px-3 py-2.5 rounded-xl font-mono text-[11px] font-semibold border text-left bg-sky-500/25 text-white border-sky-400/80 cursor-pointer'
+                    : 'px-3 py-2.5 rounded-xl font-mono text-[11px] font-semibold border text-left bg-slate-900/65 text-slate-400 border-slate-800 hover:border-slate-600 cursor-pointer';
+            });
+
+            document.getElementById('atlas-viewer-box').innerHTML = `
+                <div class="lg:col-span-6">${org.svg}</div>
+                <div class="lg:col-span-6 space-y-3">
+                    <h4 class="font-display text-lg sm:text-xl font-bold text-white">${org.title}</h4>
+                    <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${org.desc}</p>
+                    <div class="p-3.5 rounded-xl bg-slate-900/75 border border-slate-700/70">
+                        <span class="font-mono text-[10px] tracking-wider text-sky-400 uppercase block mb-1">Karakter Diagnostik &amp; Organoleptis</span>
+                        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${org.organoleptic}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function selectDossierTab(plantKey, tabKey) {
+            activeTabKey[plantKey] = tabKey;
+            const data = floraDatabase[plantKey];
+            const keys = ['taksonomi', 'morfologi', 'fitokimia', 'manfaat', 'keamanan'];
+
+            keys.forEach(k => {
+                const el = document.getElementById(`dtab-${k}`);
+                if (!el) return;
+                el.className = k === tabKey
+                    ? 'px-4 py-2 rounded-full font-mono text-xs font-semibold border bg-sky-500/25 text-white border-sky-400/80 cursor-pointer'
+                    : 'px-4 py-2 rounded-full font-mono text-xs font-semibold border bg-slate-900/65 text-slate-400 border-slate-800 hover:border-slate-600 cursor-pointer';
+            });
+
+            const body = document.getElementById('dossier-tab-body');
+
+            if (tabKey === 'taksonomi') {
+                body.innerHTML = `
+                    <div class="divide-y divide-slate-800 text-xs sm:text-sm max-w-2xl">
+                        ${data.taxonomy.map(([rank, val]) => `
+                            <div class="py-2.5 flex justify-between gap-4">
+                                <span class="font-mono text-slate-400">${rank}</span>
+                                <span class="font-semibold text-white text-right ${rank === 'Genus' || rank === 'Spesies' ? 'italic text-sky-300' : ''}">${val}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } else if (tabKey === 'morfologi') {
+                body.innerHTML = `
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        ${data.organs.map(o => `
+                            <div class="p-4 rounded-2xl bg-black/35 border border-slate-800 space-y-1.5">
+                                <h4 class="font-display text-sm font-bold text-sky-300">${o.title}</h4>
+                                <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${o.desc}</p>
+                                <p class="text-xs text-slate-400 leading-relaxed pt-1 border-t border-slate-800/80">${o.organoleptic}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } else if (tabKey === 'fitokimia') {
+                body.innerHTML = `
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        ${data.phytochemicals.map(([comp, part, role]) => `
+                            <div class="p-4 rounded-2xl bg-black/35 border border-slate-800 space-y-1.5">
+                                <div class="flex items-start justify-between gap-2">
+                                    <h4 class="text-xs sm:text-sm font-bold text-white">${comp}</h4>
+                                    <span class="font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-slate-800 text-sky-300 flex-shrink-0">${part}</span>
+                                </div>
+                                <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${role}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } else if (tabKey === 'manfaat') {
+                body.innerHTML = `
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        ${data.benefits.map(([title, desc]) => `
+                            <div class="p-4 rounded-2xl bg-black/35 border border-slate-800 space-y-1.5">
+                                <h4 class="text-xs sm:text-sm font-bold text-sky-300">${title}</h4>
+                                <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${desc}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } else if (tabKey === 'keamanan') {
+                body.innerHTML = `
+                    <div class="space-y-4">
+                        <div class="p-5 rounded-2xl bg-black/35 border border-slate-800 space-y-1.5">
+                            <h4 class="font-mono text-xs font-bold text-sky-300 uppercase">Prosedur Penyiapan Simplisia &amp; Pengolahan</h4>
+                            <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${data.preparation}</p>
+                        </div>
+                        <div class="p-5 rounded-2xl bg-rose-950/35 border border-rose-500/40 space-y-1.5">
+                            <h4 class="font-mono text-xs font-bold text-rose-300 uppercase">Toksikologi &amp; Kontraindikasi Farmakognosi</h4>
+                            <p class="text-xs sm:text-sm text-rose-100 leading-relaxed">${data.safety}</p>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        document.getElementById('btn-back-orbit').addEventListener('click', () => {
+            document.getElementById('botanical-dossier').classList.add('hidden');
+            document.getElementById('lobby-interface').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         });
 
-        // Mulai loop animasi bintang setelah window selesai dimuat
         window.onload = function () {
-            resizeCanvas();
-            animateStarfield();
+            initRealistic3DEngine();
         };
     </script>
 </body>
