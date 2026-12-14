@@ -140,14 +140,6 @@
 </head>
 <body class="font-sans antialiased selection:bg-sky-500/30 selection:text-white">
 
-    <!-- ========================================================================= -->
-    <!-- BACKGROUND AUDIO: XCOOL.mp3 MULAI DARI DETIK 0 & LOOP TERUS-MENERUS       -->
-    <!-- ========================================================================= -->
-    <audio id="bgMusic" loop preload="auto" playsinline>
-        <source src="XCOOL.mp3" type="audio/mpeg">
-        <source src="xcool.mp3" type="audio/mpeg">
-    <audio id="bgMusic" loop preload="auto" playsinline
-    </audio>
     <!-- Space Starfield Canvas & Nebula Glow -->
     <canvas id="space-canvas"></canvas>
     <div class="nebula-backdrop"></div>
@@ -155,7 +147,7 @@
     <!-- ========================================================================= -->
     <!-- ANIMASI LOADING BINTANG (SAAT WEB DIBUKA & SAAT MEMBUKA DOKUMEN PDF)       -->
     <!-- ========================================================================= -->
-    <div id="star-loader" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#030712]/95 backdrop-blur-xl px-6 transition-opacity duration-400">
+    <div id="star-loader" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#030712]/95 backdrop-blur-xl px-6 transition-opacity duration-300">
         <div class="relative w-44 h-44 flex items-center justify-center">
             <!-- Outer Orbital Ring -->
             <svg viewBox="0 0 200 200" class="absolute inset-0 w-full h-full orbit-cw">
@@ -210,7 +202,7 @@
     </div>
 
     <!-- ========================================================================= -->
-    <!-- TOP HEADER HUD & FLOATING AUDIO PILL (XCOOL.mp3 DETIK 0 + HIDE)           -->
+    <!-- TOP HEADER HUD                                                            -->
     <!-- ========================================================================= -->
     <header class="sticky top-0 z-30 px-3 sm:px-6 pt-3 pb-2">
         <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
@@ -225,27 +217,6 @@
                         PROJECT PRAKTIKUM BOTANI &bull; FRENDGA NIM:2643080007
                     </p>
                 </div>
-            </div>
-
-            <!-- Compact Floating Audio Control Pill (with Hide Button) -->
-            <div class="flex items-center">
-                <div id="audio-pill" class="glass-card rounded-full px-3 py-2 flex items-center gap-2">
-                    <button type="button" id="btn-audio-toggle" class="flex items-center gap-1.5 font-mono text-[10px] sm:text-[11px] text-sky-200 hover:text-white cursor-pointer" title="Putar / Jeda Musik Latar XCOOL.mp3">
-                        <span id="audio-indicator" class="w-2 h-2 rounded-full bg-amber-400"></span>
-                        <span id="audio-label" class="font-semibold">XCOOL.mp3</span>
-                    </button>
-                    <span class="text-slate-600 text-xs">|</span>
-                    <button type="button" id="btn-audio-hide" class="font-mono text-[10px] text-slate-400 hover:text-white uppercase tracking-wider cursor-pointer px-1" title="Sembunyikan pemutar audio">
-                        Hide
-                    </button>
-                </div>
-
-                <!-- Minimized Show Audio Button -->
-                <button type="button" id="btn-audio-show" class="hidden glass-card w-9 h-9 rounded-full items-center justify-center text-sky-300 hover:text-white cursor-pointer" title="Tampilkan Kontrol Audio">
-                    <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current">
-                        <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
-                    </svg>
-                </button>
             </div>
         </div>
     </header>
@@ -562,52 +533,7 @@
         }
 
         /* =====================================================================
-           2. BACKGROUND MUSIC CONTROLLER (XCOOL.mp3 STARTING FROM SECOND 0)
-           ===================================================================== */
-        const bgMusic = document.getElementById('bgMusic');
-        const audioIndicator = document.getElementById('audio-indicator');
-        const audioLabel = document.getElementById('audio-label');
-        let userPausedAudio = false;
-        let audioStartedFromZero = false;
-
-        function updateAudioUI(isPlaying) {
-            if (isPlaying) {
-                audioIndicator.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-                audioLabel.textContent = 'XCOOL.mp3 (ON)';
-            } else {
-                audioIndicator.className = 'w-2 h-2 rounded-full bg-slate-500';
-                audioLabel.textContent = 'XCOOL.mp3 (OFF)';
-            }
-        }
-
-        function startBackgroundMusicFromZero() {
-            if (!bgMusic || userPausedAudio) return;
-            if (!bgMusic.paused) {
-                updateAudioUI(true);
-                return;
-            }
-            if (!audioStartedFromZero) {
-                try {
-                    bgMusic.currentTime = 0;
-                } catch (e) {}
-                audioStartedFromZero = true;
-            }
-            bgMusic.volume = 0.85;
-            const playPromise = bgMusic.play();
-            if (playPromise && typeof playPromise.then === 'function') {
-                playPromise.then(() => {
-                    updateAudioUI(true);
-                }).catch(() => {
-                    updateAudioUI(false);
-                });
-            }
-        }
-
-        bgMusic.addEventListener('play', () => updateAudioUI(true));
-        bgMusic.addEventListener('pause', () => updateAudioUI(false));
-
-        /* =====================================================================
-           3. STAR LOADING ANIMATION CONTROLLER
+           2. STAR LOADING ANIMATION CONTROLLER
            ===================================================================== */
         const starLoader = document.getElementById('star-loader');
         const loaderTitle = document.getElementById('loader-title');
@@ -640,7 +566,7 @@
         }
 
         /* =====================================================================
-           4. REPOSITORY PDF DOCUMENTS & PDF.JS MOBILE-FRIENDLY RENDERER
+           3. REPOSITORY PDF DOCUMENTS & PDF.JS MOBILE-FRIENDLY RENDERER
            ===================================================================== */
         if (window.pdfjsLib) {
             pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -666,7 +592,6 @@
         let activePlantKey = null;
 
         async function openPlantPdfDocument(plantKey) {
-            startBackgroundMusicFromZero();
             activePlantKey = plantKey;
             currentPdfZoom = 1.0;
             document.getElementById('zoom-level-text').textContent = '100%';
@@ -760,7 +685,7 @@
         }
 
         /* =====================================================================
-           5. INITIALIZATION & EVENT LISTENERS
+           4. INITIALIZATION & EVENT LISTENERS
            ===================================================================== */
         document.addEventListener('DOMContentLoaded', () => {
             resizeSpaceCanvas();
@@ -772,17 +697,6 @@
                 'Menyiapkan Peta Rasi Bintang & Inventarisasi PDF...',
                 1150
             );
-
-            // Unlock XCOOL.mp3 from second 0 on first user interaction (mobile/desktop)
-            const unlockAudioOnGesture = () => {
-                startBackgroundMusicFromZero();
-                window.removeEventListener('pointerdown', unlockAudioOnGesture);
-                window.removeEventListener('touchstart', unlockAudioOnGesture);
-                window.removeEventListener('click', unlockAudioOnGesture);
-            };
-            window.addEventListener('pointerdown', unlockAudioOnGesture, { passive: true });
-            window.addEventListener('touchstart', unlockAudioOnGesture, { passive: true });
-            window.addEventListener('click', unlockAudioOnGesture, { passive: true });
 
             // Constellation Node Clicks -> Directly Open Corresponding Repository PDF
             document.getElementById('select-singkong').addEventListener('click', () => {
@@ -813,36 +727,6 @@
                 currentPdfZoom = Math.max(0.6, +(currentPdfZoom - 0.2).toFixed(1));
                 document.getElementById('zoom-level-text').textContent = `${Math.round(currentPdfZoom * 100)}%`;
                 await renderAllPdfPages();
-            });
-
-            // Audio Play/Pause Toggle
-            document.getElementById('btn-audio-toggle').addEventListener('click', e => {
-                e.stopPropagation();
-                if (bgMusic.paused) {
-                    userPausedAudio = false;
-                    startBackgroundMusicFromZero();
-                } else {
-                    userPausedAudio = true;
-                    bgMusic.pause();
-                    updateAudioUI(false);
-                }
-            });
-
-            // Audio Hide / Show Controls
-            document.getElementById('btn-audio-hide').addEventListener('click', e => {
-                e.stopPropagation();
-                document.getElementById('audio-pill').classList.add('hidden');
-                const showBtn = document.getElementById('btn-audio-show');
-                showBtn.classList.remove('hidden');
-                showBtn.classList.add('flex');
-            });
-
-            document.getElementById('btn-audio-show').addEventListener('click', e => {
-                e.stopPropagation();
-                document.getElementById('audio-pill').classList.remove('hidden');
-                const showBtn = document.getElementById('btn-audio-show');
-                showBtn.classList.add('hidden');
-                showBtn.classList.remove('flex');
             });
 
             window.addEventListener('resize', () => {
